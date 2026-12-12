@@ -69,7 +69,21 @@ The original 1536 × 1024 PNG illustrations remain available below. Dashed laven
 | Processing during a Leader outage | [leader-outage.png](assets/imagegen/architectures/leader-outage.png) |
 | Edge-to-Stream collection | [edge-to-stream.png](assets/imagegen/architectures/edge-to-stream.png) |
 
-[Download all eight images](assets/imagegen/architectures/cribl-scenario-architectures.zip) · [Generation prompts](assets/imagegen/architectures/scenario-prompts.json). Created with the built-in imagegen tool.
+See the generation prompts for the [eight scenarios](assets/imagegen/architectures/scenario-prompts.json) and [six deployment presets](assets/imagegen/architectures/prompts.json).
+
+### Diagram archives
+
+Each diagram is stored once. To package the original PNGs with their prompts, run these commands from the repository root. Git ignores the two generated ZIP files.
+
+```bash
+cd docs/cribl/assets/imagegen/architectures
+python3 -m zipfile -c cribl-deployment-architectures.zip \
+  cluster.png edge.png hybrid.png minimal.png multi-instance.png prompts.json scaled.png
+python3 -m zipfile -c cribl-scenario-architectures.zip \
+  configuration-rollout.png edge-to-stream.png leader-outage.png noise-reduction.png \
+  processing-comparison.png scenario-prompts.json security-onboarding.png \
+  sensitive-data.png worker-recovery.png
+```
 
 ## Validation results
 

@@ -59,7 +59,7 @@ The version picker discovers stable numbered `cribl/cribl` tags from Docker Hub 
 5. Choose **New deployment** to create another version or architecture without replacing the selected lab. Use the deployment selector to switch between saved labs, including stopped ones. Add-ons keep the existing version, preset, and directory.
 6. Use **Port assignments** to browse saved mappings and **Docker images** for locally downloaded Cribl images. Both preserve the existing multiple-deployment workflow.
 
-Use **Preview** beside **Deployment preset** to open the [SVG diagram](../../deployment_labs/cribl/ui/architectures) above Monitor. Zoom from 50% to 300% and use **Fit** to reset. **Retry** reloads a failed diagram. **Close**, Escape or a second click on **Preview** returns focus to the picker. Changing presets resets zoom and status refreshes preserve it.
+Use **Preview** beside **Deployment preset** to open the [SVG diagram](../../deployment_labs/cribl/ui/architectures) above Monitor. Zoom from 50% to 300% and use **Fit** to reset. **Retry** reloads a failed diagram. **Close**, Escape or a second click on **Preview** returns focus to the picker. Changing presets resets zoom and status refreshes preserve it. The [original PNG illustrations](assets/imagegen/architectures/) are available individually or as [locally built ZIP files](scenarios.md#diagram-archives).
 
 Use **×** to dismiss the activity banner or the update in Monitor. **Close** on **Activity** returns to Overview. A failed action opens the log once and respects a manual collapse on later refreshes.
 
