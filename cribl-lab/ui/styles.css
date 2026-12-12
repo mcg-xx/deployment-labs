@@ -1,0 +1,40 @@
+/* Cribl teal (#00CCCC) matches the symbol from the official press kit. */
+:root {
+  --primary:#00cccc;
+  --accent:#74fdfc;
+  --primary-hover:var(--accent);
+  --primary-tint:#193438;
+  --primary-border:#3a8586;
+  --primary-shadow:rgba(0,204,204,.45);
+}
+.brand {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  max-width:100%;
+  min-width:0;
+}
+.brand-symbol {
+  display:block;
+  flex:0 0 44px;
+  width:44px;
+  height:44px;
+}
+.brand-wordmark {
+  display:flex;
+  flex-direction:column;
+  line-height:1;
+  gap:4px;
+}
+.brand-name {
+  color:var(--text);
+  font-size:17px;
+  font-weight:700;
+  letter-spacing:-.3px;
+}
+.brand-tagline {
+  color:var(--muted);
+  font-size:9px;
+  font-weight:600;
+  letter-spacing:.75px;
+}

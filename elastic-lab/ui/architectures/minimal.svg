@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300" role="img" aria-labelledby="title description" font-family="Inter, Segoe UI, Arial, sans-serif" text-anchor="middle" fill="#25344a">
+  <title id="title">Minimal lab architecture</title>
+  <desc id="description">Kibana connects to a single Elasticsearch node, es01, which handles all roles.</desc>
+  <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#8795a8"/></marker></defs>
+  <rect width="400" height="300" rx="10" fill="#f8fafc"/>
+  <rect x="124" y="18" width="152" height="52" rx="10" fill="#fce1ed" stroke="#efbad2"/>
+  <text x="200" y="50" font-size="18" font-weight="600">Kibana</text>
+  <path d="M200 70V108" fill="none" stroke="#8795a8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <rect x="24" y="108" width="352" height="166" rx="12" fill="#fff" stroke="#d9e1e8"/>
+  <text x="44" y="134" text-anchor="start" font-size="12" fill="#5e6b7b">Elasticsearch cluster</text>
+  <rect x="60" y="154" width="280" height="88" rx="10" fill="#d9f3ef" stroke="#abdcd5"/>
+  <text x="200" y="190" font-size="18" font-weight="600">Elasticsearch</text>
+  <text x="200" y="214" font-size="14" fill="#4c6070">es01 · All roles</text>
+</svg>

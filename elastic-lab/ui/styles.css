@@ -1,0 +1,22 @@
+/* Elastic UI Amsterdam dark tokens;
+source and palette are documented in README.md. */
+:root {
+  --primary:#36a2ef;
+  --accent:#f68fbe;
+  --primary-hover:#6bbbf4;
+  --primary-tint:#1b3041;
+  --primary-border:#285574;
+  --primary-shadow:rgba(54,162,239,.55);
+}
+.brand {
+  display:flex;
+  align-items:center;
+  width:330px;
+  max-width:100%;
+  min-width:0;
+}
+.brand-logo {
+  display:block;
+  width:100%;
+  height:auto;
+}

@@ -1,129 +1,60 @@
-<p align="center">
-  <img src="ui/icons/cribl-deployment-lab.png" alt="Cribl deployment lab" width="500">
-</p>
+# Deployment Labs
 
-# Cribl deployment lab
-
-A local web dashboard for deploying, comparing, monitoring, and removing self-hosted Cribl Stream and Edge labs with Docker Compose. The dashboard and deployment tools use Python's standard library; no Python packages or Node installation are needed to run them.
+Run Cribl and Elastic labs from one local web server. The server uses the Python standard library. Keep `deployment_labs/`, `cribl-lab/`, and `elastic-lab/` together in this directory.
 
 ## Start
 
-Install Python 3.10+, Bash, Docker Engine or Docker Desktop, and Docker Compose V2 or newer. Docker must be running and accessible to your user. Internet access is needed for the Docker Hub release catalog and image downloads.
+From this directory, run the following command with Python 3.10 or later.
 
-```bash
-python3 ui/server.py
+```sh
+python3 server.py
 ```
 
-Open **http://127.0.0.1:8765**. Use `python3 ui/server.py --port 8766` if the port is occupied. On Windows, run the project inside WSL 2 with Docker Desktop's WSL integration enabled. Linux containers observe the Linux/WSL environment; collecting native Windows events requires a Windows Edge installation.
+Open **[http://127.0.0.1:8765/](http://127.0.0.1:8765/)** and choose **Cribl** or **Elastic**. **Switch product** takes you back to the chooser without interrupting jobs or stopping containers. You can also keep both dashboards open in separate tabs.
 
-Allow enough memory and CPU for the chosen number of Cribl containers. Minimal is the smallest starting point; distributed and combined Stream/Edge labs need substantially more resources. Consult [Cribl's deployment requirements](https://docs.cribl.io/stream/deploy-single-instance/) for your selected version and workload. A container reporting healthy is a readiness check, not a performance or capacity guarantee.
-
-## Deployment options
-
-| Preset | ID | Deployment |
+| Dashboard | Direct link | Deployment guide |
 | --- | --- | --- |
-| Minimal lab | `minimal` | One standalone Stream instance |
-| Distributed lab | `cluster` | One Leader and two Stream Workers in the default Worker Group |
-| Scaled lab | `scaled` | One Leader and four Stream Workers in the default Worker Group |
-| Standalone Edge lab | `edge` | One standalone Edge instance |
-| Stream + Edge lab | `hybrid` | One Leader, two Stream Workers, and two managed Edge Nodes |
-| Multi-instance lab | `multi-instance` | Two independent Stream instances |
+| Cribl Stream and Edge | [Open Cribl](http://127.0.0.1:8765/cribl/) | [Cribl prerequisites, scenarios, and CLI](cribl-lab/README.md) |
+| Elasticsearch and Kibana | [Open Elastic](http://127.0.0.1:8765/elastic/) | [Elastic prerequisites, scenarios, and CLI](elastic-lab/README.md) |
 
-The `hybrid` ID here means a local Stream + Edge lab. It does not provision a Cribl.Cloud Leader or a cloud hybrid deployment. The independent Stream instances do not replicate data or perform cross-cluster search.
+Use `python3 server.py --port 8766` to choose another port for the whole UI. The server binds to loopback and refuses a port already occupied or reserved by a saved deployment. Either original `ui/server.py` command now starts this same chooser. Start it only once.
 
-Eight additional scenario deployment types prepare the exercises automatically: security onboarding, sensitive-data removal, noise reduction, processing comparison, configuration rollout, Worker recovery, Leader outage, and Edge-to-Stream collection. Choose their names in the preset picker. See the [scenario guide and validation report](docs/scenarios.md) for IDs, prepared resources, commands, and success checks.
+To deploy, run Docker with Compose V2, Bash, and the prerequisites in the relevant guide. Elastic also uses `jq`, `curl`, and OpenSSL. The release pickers and image downloads need internet access. Opening the chooser does not create containers or fetch release catalogs.
 
-Choose **Cribl Edge** to add managed Edge Nodes to a distributed or scaled lab. Edge is included in the standalone Edge and Stream + Edge presets. **Sample data** configures native Datagen with a DevNull destination so you can practice pipelines and see activity without external data or storage. DevNull discards events; change the destination in Cribl to retain data.
+## Using either dashboard
 
-The version picker discovers stable numbered `cribl/cribl` tags from Docker Hub and supports the 4.x–9.x version format. It does not deploy a floating `latest` tag. A published tag does not guarantee that every old release supports your machine or all recent Cribl behavior. Registry failures are shown explicitly; cached results are labeled stale.
+Each lab has six architecture presets, eight guided scenarios and an optional **Sample data** component. The [Cribl exercises](cribl-lab/docs/scenarios.md) use Stream and Edge. The [Elastic exercises](elastic-lab/docs/scenarios.md) use Elasticsearch and Kibana. Choose a scenario to see its steps and expected result in **Overview**.
 
-## Use the dashboard
+- Use **Preview** to inspect a vector diagram. Zoom from 50% to 300%, scroll to explore, or choose **Fit** to reset. **Retry** reloads a failed diagram. **Close** or Escape returns to the preset picker.
+- Use **×** on the activity banner or in **Monitor** to dismiss that update. A new job or a change in outcome appears again. A failure opens the log once. You can collapse it and keep reading other information while status refreshes. **Close** on **Activity** returns to **Overview** without interrupting the job.
+- Use a running container’s link to open its local interface, API or health endpoint. Disabled components explain incompatible presets, versions or installed components.
+- The dashboard and CLI mark interrupted setup in the deployment directory. Cleanup checks container ownership and uses immutable Docker image IDs. It keeps shared images and leaves the cleanup record available if image removal fails.
 
-1. Choose a preset, optional components, a version, and an absolute deployment base directory. The default base is `~/cribl-lab`.
-2. Review the exact versioned directory and port assignments, then create the lab. For example, version `4.19.2` uses `~/cribl-lab_4192`. Review does not create containers or reserve a lab; creation rechecks the reviewed ports.
-3. Follow **Activity** for downloads, startup, and errors. Open **Cribl** from the monitor when a UI is reachable. Log in as **admin** and use **Copy admin password** for this lab's generated password. Complete any first-use registration/license steps required by the product.
-4. Monitor container state, Docker health, image version, and published ports. Use the per-container buttons or the whole-deployment controls to start, stop, or restart services.
-5. Choose **New deployment** to create another version or architecture without replacing the selected lab. Use the deployment selector to switch between saved labs, including stopped ones. Add-ons keep the existing version, preset, and directory.
-6. Use **Port assignments** to browse saved mappings and **Docker images** for locally downloaded Cribl images. Both preserve the existing multiple-deployment workflow.
+On first use with no saved deployments, starting directory or explicit selection, each dashboard can recover a matching lab from running or stopped Compose containers. The project label must match the identity in the deployment files. If multiple directories match, set the relevant product variable as shown below.
 
-Use **Preview** beside **Deployment preset** to view that type's architecture example above Monitor. The panels share the same size; zoom in or out, use **Fit**, or close the preview to bring Monitor back up. An open preview follows preset and saved-deployment changes. These images illustrate the preset; optional components may differ.
+## How reservations work
 
-Creation waits for every node to become healthy and for managed Workers/Edge Nodes to enroll with their Leader. Sample-data deployment also waits for Stream Workers to apply the committed configuration. The Edge-to-Stream scenario also waits for both Edge Nodes to report the deployed Fleet revision.
+Choose a preset, version, and base directory. **Review new deployment** shows the final directory and host ports. Review leaves the selection and reservations unchanged. **Create deployment** checks those same ports again. If another deployment took one, review again to see the next available set.
 
-The dashboard refreshes runtime state every three seconds. **UP**, **STARTING**, **STOPPED**, **DEGRADED**, and **UNKNOWN** summarize observed containers. UP does not detect a deleted/missing service container or certify that Workers have joined the Leader. Cribl's own Workers/Fleets and Monitoring views provide product-level topology, throughput, sources, destinations, and pipeline health.
+- Each deployment reserves all its host ports, including optional components. If Elastic reserves 9201, Cribl cannot assign 9201 to its second Stream instance, even when Elastic is stopped.
+- The UI and both command-line launchers check both catalogs, published ports on running and stopped Docker containers, and host TCP listeners. They compare individual port numbers after applying the offset. Container ports can repeat on separate Docker networks.
+- Stopping a lab retains its reservations. Confirmed cleanup releases them. Other applications can still bind an unused host port outside the lab manager.
+- Existing labs keep their paths and port numbers. If two older reservations already overlap, you can inspect, stop, and clean up those labs. Starting, restarting, or extending a conflicting lab is blocked until the conflict is resolved. No existing deployment is renumbered automatically.
 
-Before adding Sample data, commit and deploy or revert pending changes in Cribl. The helper refuses to publish unrelated pending configuration. Fresh deployments commit their generated initial configuration automatically.
+Each product keeps its selection, version catalog, jobs, credentials, and controls separate. The allocator locks the two existing SQLite catalogs in a fixed order so simultaneous browser and CLI requests cannot double-book a port. The files remain in `~/.config/cribl-deployment-lab/deployments.sqlite3` and `~/.config/elastic-deployment-lab/deployments.sqlite3`. Use the same OS account for the UI and CLI so they see the same reservations.
 
-A command failing marks the deployment incomplete and preserves its files for inspection. Later add-on commands cannot mask an earlier failure. Inspect the activity log before deliberately cleaning up and rebuilding. Changing a deployment's version or preset in place is intentionally rejected; create another lab instead.
+## Directories and shutdown
 
-## Isolation, ports, and credentials
+The default base directories are `~/cribl-lab` and `~/elasticstack`. The UI appends a version suffix to new deployments. To override one or both starting directories, use separate variables.
 
-Each deployment has its own Docker network, persistent volumes, Compose project, credentials, and directory. The catalog at `~/.config/cribl-deployment-lab/deployments.sqlite3` stores paths and reservations, not passwords. The deployment directory contains `PRODUCT`, `VERSION`, `SETUP`, `.env`, and generated Compose/configuration files. Keep it on a local filesystem and keep deployment directories separate from one another.
-
-Base host ports are below. An available offset is added for each lab, including optional component reservations. Always use the dashboard's actual assignments rather than assuming offset zero.
-
-| Purpose | Base host port | Container port |
-| --- | --- | --- |
-| Stream or Leader UI/API | 9000 | 9000 |
-| Second standalone Stream UI/API | 9001 | 9000 |
-| Worker UI/API | 9010–9013 | 9000 |
-| Edge UI/API | 9420–9421 | 9420 |
-| Syslog TCP intake | 9514 | 9514 |
-| HTTP Event Collector intake | 8088 | 8088 |
-
-Ports depend on the selected topology. Intake port forwarding does **not** configure or enable a Source: configure Syslog/HEC in Cribl, including HEC credentials, before sending events. Distributed intake targets the first Worker; this lab does not install a load balancer. Leader communications use container-network port 4200.
-
-Published ports and the dashboard bind to loopback. The lab uses local HTTP and token-authenticated Leader communication on its isolated Docker network; it does not provision production TLS. Do not expose the dashboard or lab ports publicly. Edge runs as a container lab without privileged host filesystem or Docker-socket access; full host collection requires a deliberately configured host deployment.
-
-Generated passwords and Leader tokens stay in owner-readable files. Status responses exclude credentials; password retrieval requires the dashboard's same-origin request token and disables caching. If you change the admin password inside Cribl, the stored bootstrap password is no longer current. Secrets are also present in Docker configuration and are accessible to people with Docker administration privileges.
-
-Stopped labs retain their reservations. Other programs can still occupy these ports; Docker will report a conflict on restart. Cleanup and container actions target one saved project and directory, never a global Docker prune.
-
-## Stop and cleanup
-
-**Stop** keeps containers, volumes, configuration, and images. **Start** resumes them. The dashboard's delete controls require typing `DELETE` and remove the selected deployment's containers, networks, volumes, and entire deployment directory. The image-removal option also removes unused images belonging to that deployment and preserves images used by other containers.
-
-Cleanup identifies images by the immutable IDs used by the lab’s containers. If an older lab has only a saved tag and its containers are already gone, cleanup leaves the image installed.
-
-The **Exit behavior** menu offers keep running (default), stop and keep data, delete and keep images, or delete including unused images. Choosing a destructive exit mode requires confirmation and arms cleanup for normal server termination. Closing the browser alone does not stop Python. Force-killing the server cannot run graceful cleanup. Exit behavior applies only to the selected deployment and resets when switching labs or restarting the dashboard.
-
-## Command line
-
-The dashboard calls the same launcher available directly:
-
-```bash
-bash script.sh stack 4.19.2 minimal
-bash script.sh datagen 4.19.2
+```sh
+CRIBL_WORKDIR="$HOME/stream" ELASTIC_WORKDIR="$HOME/search" python3 server.py
 ```
 
-Use a separate base directory for another preset at the same version, or a different version for the default base. An explicit `WORKDIR` is an exact path:
+Each product's `script.sh` still takes `WORKDIR` as an exact directory. When using an original product's `ui/server.py` launcher, `WORKDIR` applies only to that product. The shared launcher ignores an unqualified `WORKDIR`.
 
-```bash
-WORKDIR="$HOME/cribl-distributed_4192" bash script.sh stack 4.19.2 cluster
-WORKDIR="$HOME/cribl-distributed_4192" bash script.sh edge 4.19.2
-WORKDIR="$HOME/cribl-distributed_4192" bash script.sh datagen 4.19.2
-```
+Closing a browser tab leaves the server running. **Exit dashboard** closes the shared server, applies the displayed exit choice to the current deployment, and keeps the other product's containers as they are. Wait for any active job in the other product to finish before exiting. **Ctrl+C** applies each loaded product's exit choice. Both default to keeping containers running. Deletion requires typing `DELETE` and removes the selected deployment's data.
 
-To open the dashboard with that lab selected:
+## Tests
 
-```bash
-WORKDIR="$HOME/cribl-distributed_4192" python3 ui/server.py
-```
-
-CLI cleanup is destructive and does not show the dashboard confirmation dialog:
-
-```bash
-WORKDIR="$HOME/cribl-distributed_4192" bash script.sh cleanup
-# Add --images only when you also want to remove unused deployment images.
-```
-
-
-## Checks
-
-```bash
-python3 -m unittest discover -s tests -p 'test_*.py'
-node --test tests/test_*.js
-bash tests/test_script.sh
-```
-
-Tests cover configuration generation, deployment/catalog isolation, port reservation, validation and failure paths, dashboard actions and request security, release discovery, and browser UI behavior. The current checks pass 199 Python tests and 100 JavaScript tests, including real Compose normalization of all six presets. Live checks used Cribl 4.19.2: standalone Stream and Edge through create → sample data → cleanup, a Leader with two Workers and two managed Edge Nodes, generated admin login, actual Worker/Edge enrollment, and Datagen events reaching DevNull. The live Docker Hub catalog was also checked. Other Cribl releases and full host collection were not validated; rendered browser inspection was unavailable in the execution environment.
+Run `python3 -m unittest discover -s tests` for the shared HTTP, CLI, and reservation checks. Run `bash tests/run.sh` for those checks plus both products' Python, JavaScript, and shell suites. The full suite uses Node.js, Docker Compose, and the product prerequisites. It uses a temporary home directory and does not start live lab deployments.

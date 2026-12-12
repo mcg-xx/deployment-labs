@@ -1,0 +1,92 @@
+[
+  {
+    "scenario": "log-search",
+    "version": "9.4.0",
+    "testedAt": "2026-12-12T16:18:57.510586+00:00",
+    "status": "passed",
+    "evidence": {
+      "documents": 24,
+      "checkoutErrors": [
+        "checkout",
+        "checkout",
+        "checkout",
+        "checkout"
+      ]
+    }
+  },
+  {
+    "scenario": "service-latency",
+    "version": "9.4.0",
+    "testedAt": "2026-12-12T16:19:37.907156+00:00",
+    "status": "passed",
+    "evidence": {
+      "documents": 24,
+      "meanMs": {
+        "catalog": 75.0,
+        "checkout": 335.0,
+        "search": 135.0
+      }
+    }
+  },
+  {
+    "scenario": "ingest-enrichment",
+    "version": "9.4.0",
+    "testedAt": "2026-12-12T16:20:18.364234+00:00",
+    "status": "passed",
+    "evidence": {
+      "documents": 24,
+      "errors": 4
+    }
+  },
+  {
+    "scenario": "sensitive-data",
+    "version": "9.4.0",
+    "testedAt": "2026-12-12T16:20:58.846988+00:00",
+    "status": "passed",
+    "evidence": {
+      "documents": 24,
+      "remainingContacts": 0
+    }
+  },
+  {
+    "scenario": "filtered-alias",
+    "version": "9.4.0",
+    "testedAt": "2026-12-12T16:21:39.236869+00:00",
+    "status": "passed",
+    "evidence": {
+      "documents": 24,
+      "aliasCount": 4
+    }
+  },
+  {
+    "scenario": "lifecycle-policy",
+    "version": "9.4.0",
+    "testedAt": "2026-12-12T16:22:19.793194+00:00",
+    "status": "passed",
+    "evidence": {
+      "documents": 24,
+      "policy": "lab-hot-warm"
+    }
+  },
+  {
+    "scenario": "replica-recovery",
+    "version": "9.4.0",
+    "testedAt": "2026-12-12T16:23:00.589457+00:00",
+    "status": "passed",
+    "evidence": {
+      "documents": 24,
+      "availableDuringStop": 24,
+      "recoveredCopies": 6
+    }
+  },
+  {
+    "scenario": "cluster-comparison",
+    "version": "9.4.0",
+    "testedAt": "2026-12-12T16:24:34.612011+00:00",
+    "status": "passed",
+    "evidence": {
+      "documents": 24,
+      "secondaryDocuments": 12
+    }
+  }
+]

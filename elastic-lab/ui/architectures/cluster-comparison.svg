@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480" viewBox="0 0 640 480" role="img" aria-labelledby="title description" font-family="Inter, Segoe UI, Arial, sans-serif" text-anchor="middle">
+  <title id="title">Compare independent clusters architecture</title>
+  <desc id="description">Two separate Elasticsearch clusters + Kibana. INSTANCE A. lab-primary (es01 · Kibana). 24 documents (lab-events). INSTANCE B. lab-secondary (es02 · API). 12 documents (lab-events). Separate storage, credentials from the same lab</desc>
+  <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#74889f"/></marker></defs>
+  <rect width="640" height="480" fill="#f8fafc"/>
+  <rect x="29" y="39" width="276" height="345" rx="18" stroke="#c7d4e0" fill="#ffffff" stroke-width="1.5"/>
+  <text x="167" y="69" font-size="16" font-weight="600" fill="#566b82">INSTANCE A</text>
+  <rect x="48" y="102" width="238" height="88" rx="12" fill="#cff6f2" stroke="#73cec3" stroke-width="1.5"/>
+  <text x="167" y="143" font-size="21" font-weight="650" fill="#125450">lab-primary</text>
+  <text x="167" y="167" font-size="16" font-weight="500" fill="#125450">es01 · Kibana</text>
+  <path d="M167 192 V246" stroke="#74889f" stroke-width="2.4" fill="none" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="48" y="253" width="238" height="84" rx="12" fill="#eef2f6" stroke="#c8d3df" stroke-width="1.5"/>
+  <text x="167" y="292" font-size="18" font-weight="650" fill="#344969">24 documents</text>
+  <text x="167" y="316" font-size="16" font-weight="500" fill="#344969">lab-events</text>
+  <rect x="335" y="39" width="276" height="345" rx="18" stroke="#c7d4e0" fill="#ffffff" stroke-width="1.5"/>
+  <text x="473" y="69" font-size="16" font-weight="600" fill="#566b82">INSTANCE B</text>
+  <rect x="354" y="102" width="238" height="88" rx="12" fill="#dfeeff" stroke="#9fbeee" stroke-width="1.5"/>
+  <text x="473" y="143" font-size="21" font-weight="650" fill="#1e4880">lab-secondary</text>
+  <text x="473" y="167" font-size="16" font-weight="500" fill="#1e4880">es02 · API</text>
+  <path d="M473 192 V246" stroke="#74889f" stroke-width="2.4" fill="none" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="354" y="253" width="238" height="84" rx="12" fill="#eef2f6" stroke="#c8d3df" stroke-width="1.5"/>
+  <text x="473" y="292" font-size="18" font-weight="650" fill="#344969">12 documents</text>
+  <text x="473" y="316" font-size="16" font-weight="500" fill="#344969">lab-events</text>
+  <text x="320" y="436" font-size="17" font-weight="500" fill="#344969">Separate storage, credentials from the same lab</text>
+</svg>

@@ -1,0 +1,26 @@
+Product artwork bundled for offline display. Elastic EUI SVG theme fills match the dark dashboard.
+
+elasticsearch.svg
+https://raw.githubusercontent.com/elastic/eui/main/packages/eui/src/components/icon/svgs/logo_elasticsearch.svg
+kibana.svg
+https://raw.githubusercontent.com/elastic/eui/main/packages/eui/src/components/icon/svgs/logo_kibana.svg
+elastic-agent.svg
+https://raw.githubusercontent.com/elastic/eui/main/packages/eui/src/components/icon/svgs/app_agent.svg
+metricbeat.svg
+https://raw.githubusercontent.com/elastic/eui/main/packages/eui/src/components/icon/svgs/app_metricbeat.svg
+filebeat.svg
+https://raw.githubusercontent.com/elastic/eui/main/packages/eui/src/components/icon/svgs/app_filebeat.svg
+enterprise-search.svg
+https://raw.githubusercontent.com/elastic/eui/main/packages/eui/src/components/icon/svgs/logo_enterprise_search.svg
+logstash.svg
+https://raw.githubusercontent.com/elastic/eui/main/packages/eui/src/components/icon/svgs/logo_logstash.svg
+beats.svg
+https://raw.githubusercontent.com/elastic/eui/main/packages/eui/src/components/icon/svgs/logo_beats.svg
+docker.svg
+https://raw.githubusercontent.com/elastic/eui/main/packages/eui/src/components/icon/svgs/logo_docker.svg
+apm-server.svg
+https://raw.githubusercontent.com/elastic/app-search-kb-demo/master/eas-kb-demo-frontend/src/Search/images/products-icons/logo-apm-64-color.svg
+minio.svg
+https://raw.githubusercontent.com/minio/minio/master/.github/logo.svg
+openldap.gif
+https://www.openldap.org/images/headers/LDAPlogo.gif

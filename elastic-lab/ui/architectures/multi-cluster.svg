@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300" role="img" aria-labelledby="title description" font-family="Inter, Segoe UI, Arial, sans-serif" text-anchor="middle" fill="#25344a">
+  <title id="title">Multi-cluster lab architecture</title>
+  <desc id="description">Kibana connects only to the primary single-node Elasticsearch cluster, es01. The secondary single-node cluster, es02, is independent. Remote connections and replication are not preconfigured.</desc>
+  <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#8795a8"/></marker></defs>
+  <rect width="400" height="300" rx="10" fill="#f8fafc"/>
+  <rect x="34" y="18" width="140" height="52" rx="10" fill="#fce1ed" stroke="#efbad2"/>
+  <text x="104" y="50" font-size="18" font-weight="600">Kibana</text>
+  <g fill="#fff" stroke="#d9e1e8"><rect x="18" y="108" width="172" height="158" rx="12"/><rect x="210" y="108" width="172" height="158" rx="12"/></g>
+  <path d="M104 70V104" fill="none" stroke="#8795a8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <g font-size="13" fill="#5e6b7b"><text x="104" y="135">Primary cluster</text><text x="296" y="135">Secondary cluster</text></g>
+  <rect x="36" y="154" width="136" height="84" rx="10" fill="#d9f3ef" stroke="#abdcd5"/>
+  <rect x="228" y="154" width="136" height="84" rx="10" fill="#e3eafb" stroke="#bfcfee"/>
+  <g font-size="18" font-weight="600"><text x="104" y="188">es01</text><text x="296" y="188">es02</text></g>
+  <g font-size="13" fill="#4c6070"><text x="104" y="212">Elasticsearch</text><text x="296" y="212">Elasticsearch</text></g>
+  <text x="200" y="288" font-size="12" fill="#5e6b7b">Remote connections configured separately</text>
+</svg>

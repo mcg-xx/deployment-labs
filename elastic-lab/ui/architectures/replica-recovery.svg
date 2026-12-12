@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480" viewBox="0 0 640 480" role="img" aria-labelledby="title description" font-family="Inter, Segoe UI, Arial, sans-serif" text-anchor="middle">
+  <title id="title">Recover a replica architecture</title>
+  <desc id="description">3 Elasticsearch nodes + Kibana. Kibana (Query lab-events). ELASTICSEARCH CLUSTER. es01 (Data node). 3 shard copies. es02 (Data node). 3 shard copies. es03 (Frozen tier). No lab-events shards. Three primary shards and one replica per shard</desc>
+  <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#74889f"/></marker></defs>
+  <rect width="640" height="480" fill="#f8fafc"/>
+  <rect x="170" y="32" width="300" height="76" rx="12" fill="#fce4f0" stroke="#f0b5ce" stroke-width="1.5"/>
+  <text x="320" y="67" font-size="21" font-weight="650" fill="#84395c">Kibana</text>
+  <text x="320" y="91" font-size="16" font-weight="500" fill="#84395c">Query lab-events</text>
+  <path d="M320 109 V151" stroke="#74889f" stroke-width="2.4" fill="none" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect x="22" y="158" width="596" height="240" rx="18" stroke="#c7d4e0" fill="#ffffff" stroke-width="1.5"/>
+  <text x="320" y="188" font-size="16" font-weight="600" fill="#566b82">ELASTICSEARCH CLUSTER</text>
+  <rect x="40" y="214.5" width="176" height="77" rx="12" fill="#dfeeff" stroke="#9fbeee" stroke-width="1.5"/>
+  <text x="128" y="250" font-size="21" font-weight="650" fill="#1e4880">es01</text>
+  <text x="128" y="274" font-size="16" font-weight="500" fill="#1e4880">Data node</text>
+  <rect x="40" y="313" width="176" height="52" rx="12" fill="#e1f4d8" stroke="#a6d39a" stroke-width="1.5"/>
+  <text x="128" y="346" font-size="17" font-weight="650" fill="#305b34">3 shard copies</text>
+  <rect x="232" y="214.5" width="176" height="77" rx="12" fill="#dfeeff" stroke="#9fbeee" stroke-width="1.5"/>
+  <text x="320" y="250" font-size="21" font-weight="650" fill="#1e4880">es02</text>
+  <text x="320" y="274" font-size="16" font-weight="500" fill="#1e4880">Data node</text>
+  <rect x="232" y="313" width="176" height="52" rx="12" fill="#e1f4d8" stroke="#a6d39a" stroke-width="1.5"/>
+  <text x="320" y="346" font-size="17" font-weight="650" fill="#305b34">3 shard copies</text>
+  <rect x="424" y="214.5" width="176" height="77" rx="12" fill="#dfeeff" stroke="#9fbeee" stroke-width="1.5"/>
+  <text x="512" y="250" font-size="21" font-weight="650" fill="#1e4880">es03</text>
+  <text x="512" y="274" font-size="16" font-weight="500" fill="#1e4880">Frozen tier</text>
+  <rect x="424" y="313" width="176" height="52" rx="12" fill="#e1f4d8" stroke="#a6d39a" stroke-width="1.5"/>
+  <text x="512" y="346" font-size="15" font-weight="650" fill="#305b34">No index shards</text>
+  <text x="320" y="441" font-size="17" font-weight="500" fill="#344969">Three primary shards and one replica per shard</text>
+</svg>

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300" role="img" aria-labelledby="title description" font-family="Inter, Segoe UI, Arial, sans-serif" text-anchor="middle" fill="#25344a">
+  <title id="title">Cluster lab architecture</title>
+  <desc id="description">Kibana connects to one Elasticsearch cluster containing three nodes: es01, es02 and es03. Node roles depend on the Elastic version.</desc>
+  <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#8795a8"/></marker></defs>
+  <rect width="400" height="300" rx="10" fill="#f8fafc"/>
+  <rect x="124" y="18" width="152" height="52" rx="10" fill="#fce1ed" stroke="#efbad2"/>
+  <text x="200" y="50" font-size="18" font-weight="600">Kibana</text>
+  <path d="M200 70V108" fill="none" stroke="#8795a8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <rect x="24" y="108" width="352" height="166" rx="12" fill="#fff" stroke="#d9e1e8"/>
+  <text x="44" y="134" text-anchor="start" font-size="12" fill="#5e6b7b">Elasticsearch cluster</text>
+  <path d="M92 170V154H308V170M200 154V170" fill="none" stroke="#8795a8" stroke-width="1.5" stroke-linejoin="round"/>
+  <g fill="#d9f3ef" stroke="#abdcd5">
+    <rect x="48" y="170" width="88" height="76" rx="10"/>
+    <rect x="156" y="170" width="88" height="76" rx="10"/>
+    <rect x="264" y="170" width="88" height="76" rx="10"/>
+  </g>
+  <g font-size="18" font-weight="600"><text x="92" y="203">es01</text><text x="200" y="203">es02</text><text x="308" y="203">es03</text></g>
+  <g font-size="13" fill="#4c6070"><text x="92" y="225">Node 1</text><text x="200" y="225">Node 2</text><text x="308" y="225">Node 3</text></g>
+</svg>

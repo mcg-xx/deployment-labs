@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300" role="img" aria-labelledby="title description" font-family="Inter, Segoe UI, Arial, sans-serif" text-anchor="middle" fill="#25344a">
+  <title id="title">Dedicated-role lab architecture</title>
+  <desc id="description">Kibana connects to an Elasticsearch cluster containing the data node es01, a separate ingest node es05 and three dedicated master nodes, es02, es03 and es04. Lines inside the cluster show membership.</desc>
+  <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#8795a8"/></marker></defs>
+  <rect width="400" height="300" rx="10" fill="#f8fafc"/>
+  <rect x="124" y="12" width="152" height="48" rx="10" fill="#fce1ed" stroke="#efbad2"/>
+  <text x="200" y="42" font-size="18" font-weight="600">Kibana</text>
+  <rect x="22" y="96" width="356" height="188" rx="12" fill="#fff" stroke="#d9e1e8"/>
+  <text x="360" y="117" text-anchor="end" font-size="12" fill="#5e6b7b">Elasticsearch cluster</text>
+  <path d="M200 60V92" fill="none" stroke="#8795a8" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M88 220V208H312V220M116 196V208M200 208V220M284 196V208" fill="none" stroke="#8795a8" stroke-width="1.5" stroke-linejoin="round"/>
+  <rect x="40" y="132" width="152" height="64" rx="10" fill="#d9f3ef" stroke="#abdcd5"/>
+  <rect x="208" y="132" width="152" height="64" rx="10" fill="#e3eafb" stroke="#bfcfee"/>
+  <g font-size="17" font-weight="600"><text x="116" y="158">Data</text><text x="284" y="158">Ingest</text></g>
+  <g font-size="13" fill="#4c6070"><text x="116" y="181">es01 · Hot/content</text><text x="284" y="181">es05</text></g>
+  <g fill="#fff1c7" stroke="#ead698"><rect x="40" y="220" width="96" height="48" rx="9"/><rect x="152" y="220" width="96" height="48" rx="9"/><rect x="264" y="220" width="96" height="48" rx="9"/></g>
+  <g font-size="14" font-weight="600"><text x="88" y="240">Master</text><text x="200" y="240">Master</text><text x="312" y="240">Master</text></g>
+  <g font-size="12" fill="#4c6070"><text x="88" y="258">es02</text><text x="200" y="258">es03</text><text x="312" y="258">es04</text></g>
+</svg>
