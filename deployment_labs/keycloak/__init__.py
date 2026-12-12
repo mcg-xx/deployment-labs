@@ -1,0 +1,1 @@
+"""Keycloak identity lab."""

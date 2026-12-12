@@ -7,30 +7,7 @@
   --primary-border:#3a8586;
   --primary-shadow:rgba(0,204,204,.45);
 }
-.brand {
-  gap:10px;
-}
 .brand-symbol {
-  display:block;
-  flex:0 0 44px;
-  width:44px;
-  height:44px;
-}
-.brand-wordmark {
-  display:flex;
-  flex-direction:column;
-  line-height:1;
-  gap:4px;
-}
-.brand-name {
-  color:var(--text);
-  font-size:17px;
-  font-weight:700;
-  letter-spacing:-.3px;
-}
-.brand-tagline {
-  color:var(--muted);
-  font-size:9px;
-  font-weight:600;
-  letter-spacing:.75px;
+  /* Compensate for transparent padding around the artwork. */
+  width:19%;
 }

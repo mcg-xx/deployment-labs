@@ -25,7 +25,6 @@ from deployment_labs.web import main
 PAGE = {
     "product": "Cribl",
     "other": "Elastic",
-    "manager": "Deployment manager",
     "overview": "Deployment overview",
     "controls": "Deployment controls",
     "version_label": "Cribl version",
@@ -44,10 +43,7 @@ PAGE = {
     "first_lab": "first Cribl deployment.",
     "inventory": "Downloaded Cribl images used by Stream and Edge labs.",
     "pull_image": "a Cribl lab image",
-    "brand_html": (
-        '<img class="brand-symbol" src="icons/cribl-deployment-lab.png" width="44" height="44" alt="">\n'
-        '      <span class="brand-wordmark" aria-hidden="true"><span class="brand-name">Cribl</span><span class="brand-tagline">DEPLOYMENT LAB</span></span>'
-    ),
+    "brand_html": '<img class="brand-symbol" src="icons/cribl-deployment-lab.png" alt="">',
 }
 
 

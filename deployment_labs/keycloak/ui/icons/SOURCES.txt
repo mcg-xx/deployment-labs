@@ -1,0 +1,3 @@
+keycloak.svg
+Official Keycloak icon from https://www.keycloak.org/resources/images/icon.svg
+Upstream artwork https://github.com/keycloak/keycloak-misc/tree/main/logo

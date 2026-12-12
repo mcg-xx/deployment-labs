@@ -1,4 +1,4 @@
-"""One loopback HTTP server for both deployment labs."""
+"""One loopback HTTP server for all deployment labs."""
 
 import argparse
 from contextlib import closing, ExitStack
@@ -28,16 +28,25 @@ TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
 
 def product_module(name):
     if name not in BASE_PORTS:
-        raise ValueError("Choose Cribl or Elastic.")
+        raise ValueError("Choose a supported product.")
     return import_module(f".{name}.ui.server", __package__)
 
 
 def dashboard_page(product):
     """Render the common page without opening a deployment or contacting Docker."""
-    page = product_module(product).PAGE
+    module = product_module(product)
+    page = module.PAGE
     fields = {key: escape(value) for key, value in page.items()}
-    # Only the bundled logo is markup. All other fields are plain text.
+    # Markup comes only from bundled product files.
     fields["brand_html"] = page["brand_html"]
+    fields["default_setup"] = module.Dashboard.default_setup
+    fields["product_nav"] = fields["product_page"] = fields["product_link"] = ""
+    if hasattr(module, "WORKSPACE"):
+        slug, label, symbol = map(escape, module.WORKSPACE)
+        fields["product_nav"] = (f'<a class="nav-item" href="{slug}" data-navigation title="{label}">'
+                                 f'<span aria-hidden="true">{symbol}</span> {label}</a>')
+        fields["product_link"] = f'<a class="button secondary compact" href="{slug}" data-navigation>{label} →</a>'
+        fields["product_page"] = (module.UI / f"{slug}.html").read_text(encoding="utf-8")
     return (UI / "dashboard.html").read_text(encoding="utf-8").format_map(fields).encode()
 
 
@@ -112,7 +121,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.respond(308, b"", "text/plain", location=f"/{product}/")
             module = product_module(product)
             path = "/" + route
-            if path in PAGES:
+            if path in PAGES or (hasattr(module, "WORKSPACE") and route == module.WORKSPACE[0]):
                 self.respond(200, dashboard_page(product), TYPES[".html"])
             elif path in {"/app.js", "/styles.css"} or path in module.PRODUCT_LOGOS:
                 self.serve_file(module.UI / route)
@@ -128,7 +137,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     result = dashboard.images()
                 else:
                     query = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
-                    setup = query.get("setup", ["cluster"])[0]
+                    setup = query.get("setup", [dashboard.default_setup])[0]
                     features = module.selected_features(query.get("features", ["stack"])[0].split(","), setup)
                     result = dashboard.registry.versions(features, query.get("refresh") == ["1"], **({"setup": setup} if setup != "cluster" else {}))
                 self.respond(200, result)
@@ -181,6 +190,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 "api/action": (202, dashboard.action),
                 "api/container-action": (202, dashboard.action),
                 "api/settings": (200, dashboard.settings),
+                **dashboard.product_actions(),
             }
             if route not in actions:
                 return self.not_found()
@@ -283,7 +293,7 @@ def main(legacy_product=None):
                 number = getattr(signal, name)
                 previous_handlers[number] = signal.signal(number, lambda signum, frame: server.request_shutdown())
         print(f"Deployment Labs: http://127.0.0.1:{args.port}", flush=True)
-        print("Choose Cribl or Elastic in your browser. Ctrl+C exits both dashboards and applies each product's exit setting.", flush=True)
+        print("Choose a product in your browser. Ctrl+C exits all dashboards and applies each product's exit setting.", flush=True)
         server.serve_forever()
     finally:
         server.server_close()

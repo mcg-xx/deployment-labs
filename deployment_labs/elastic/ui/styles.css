@@ -8,11 +8,3 @@ source and palette are documented in docs/elastic/guide.md. */
   --primary-border:#285574;
   --primary-shadow:rgba(54,162,239,.55);
 }
-.brand {
-  width:330px;
-}
-.brand-logo {
-  display:block;
-  width:100%;
-  height:auto;
-}

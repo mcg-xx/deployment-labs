@@ -27,7 +27,6 @@ from deployment_labs.web import main
 PAGE = {
     "product": "Elastic",
     "other": "Cribl",
-    "manager": "Stack manager",
     "overview": "Stack overview",
     "controls": "Stack controls",
     "version_label": "Stack version",
@@ -47,8 +46,9 @@ PAGE = {
     "inventory": "Downloaded images for Elastic labs and their add-ons, including MinIO and OpenLDAP.",
     "pull_image": "an Elastic lab image",
     "brand_html": (
-        "<!-- The viewBox trims the approved artwork's margins without changing the logo. -->\n"
-        '      <svg class="brand-logo" viewBox="215 249 1610 262" width="1610" height="262" aria-hidden="true" focusable="false"><image href="logo.png" width="1983" height="793" /></svg>'
+        # Show only the flask so both dashboards can use the same lettering.
+        '<svg class="brand-symbol" viewBox="201 249 262 262" aria-hidden="true" focusable="false">'
+        '<image href="logo.png" width="1983" height="793" /></svg>'
     ),
 }
 

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>{{ title }} · Keycloak deployment lab</title>
+  <link rel="stylesheet" href="/static/demo.css">
+</head>
+<body>
+  <header><a href="/"><img src="/static/keycloak.svg" alt="" width="34"><strong>Keycloak</strong> deployment lab</a><a href="/logout">Sign out of Keycloak ↗</a></header>
+  <main>
+    <div class="eyebrow">Demo apps / {{ client or 'Workflows' }}</div>
+    <h1>{{ title }}</h1>
+    {% if error %}
+      <p class="error" role="alert">{{ error }}</p>
+    {% elif client %}
+      <section>
+        <div class="eyebrow">01 &nbsp; Authentication</div>
+        <h2>{{ subject }} <span class="verified">✓ Verified</span></h2>
+        <dl>{% for key, value in facts %}<div><dt>{{ key }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>
+        {% if client == 'lab-app-a' %}
+          <a class="primary" href="/sso/b">Open App B without a password →</a>
+        {% endif %}
+      </section>
+      <section>
+        <div class="eyebrow">02 &nbsp; Authorization</div>
+        <h2>{{ 'Service provider' if client == 'lab-saml' else 'Reports API' }} decisions</h2>
+        {% for check in decisions %}
+          <div class="check">
+            <strong>{{ check.action|capitalize }} reports{{ ' without a token' if check.status == 401 }}</strong>
+            <span>Requires <code>{{ check.requires }}</code></span>
+            <b class="s{{ check.status }}">{{ check.status }} {{ {200: 'Allowed', 401: 'Unauthorized', 403: 'Forbidden'}[check.status] }}</b>
+          </div>
+        {% endfor %}
+        <p>These are permission checks. No report is changed. Return to <strong>Workflows</strong> in your dashboard tab to inspect the events.</p>
+      </section>
+    {% else %}
+      <p>Use the demo passwords from Workflows in your local dashboard. Sign in only on the Keycloak page.</p>
+    {% endif %}
+    <nav aria-label="Run another exercise">
+      <a href="/oidc">OIDC sign-in</a><a href="/sso">SSO · App A</a><a href="/sso/b">SSO · App B</a>
+      <a href="/saml">SAML sign-in</a><a href="/oauth2">OAuth 2.0 service</a>
+    </nav>
+  </main>
+</body>
+</html>

@@ -1,0 +1,41 @@
+:root {
+  color-scheme: dark;
+  background: #141519;
+  color: #dfe5ef;
+  font: 14px/1.5 Inter, "Segoe UI", Arial, sans-serif;
+  --line: #343741;
+  --muted: #aab3c3;
+  --primary: #59d4f7;
+}
+body, h1, h2, p, dl, dd { margin: 0; }
+header, header a, nav, .check, dl div { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+header { justify-content: space-between; padding: 14px 4%; background: #202126; border-bottom: 1px solid var(--line); }
+header a:first-child { font-size: 19px; color: #bfc3cc; gap: 6px; letter-spacing: -.5px; }
+header strong { color: #fff; }
+a { color: var(--primary); text-decoration: none; font-weight: 500; }
+a:hover { text-decoration: underline; }
+main { width: min(790px, 91%); margin: 38px auto; }
+h1 { font-size: 30px; letter-spacing: -.9px; margin-bottom: 20px; }
+h2 { font-size: 19px; margin: 4px 0 15px; }
+.eyebrow { color: var(--muted); font-weight: 650; letter-spacing: 1.6px; font-size: 11px; text-transform: uppercase; }
+section, .error, nav a { background: #1d1e24; border: 1px solid var(--line); border-radius: 7px; }
+section, .error { padding: 22px; margin-bottom: 18px; overflow-wrap: anywhere; }
+p, dt, .check span { color: var(--muted); }
+dl div, .check { border-top: 1px solid var(--line); padding: 10px 0; }
+dt { flex: 0 1 190px; }
+dd { flex: 1 1 245px; }
+.verified, b { display: inline-block; font-size: 12px; border-radius: 5px; padding: 4px 8px; }
+.verified { margin-left: 6px; vertical-align: middle; }
+.verified, .s200 { background: #193438; color: #7dded8; }
+.s401, .error { color: #ff958d; background: #3a2326; }
+.s403 { background: #393023; color: #f3d371; }
+.check b { margin-left: auto; }
+nav a, .primary { display: inline-block; padding: 8px 13px; font-size: 13px; }
+.primary { background: var(--primary); color: #071822; border-radius: 5px; font-weight: 650; }
+.primary, section p { margin-top: 12px; }
+@media (max-width: 570px) {
+  dl div, .check { gap: 4px 12px; }
+  dt, .check strong { flex-basis: 100%; }
+  section { padding: 16px; }
+  nav { gap: 6px; }
+}

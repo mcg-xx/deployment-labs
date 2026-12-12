@@ -18,12 +18,13 @@ let pendingExitMode = null;
 let pendingImmediateCleanup = false;
 let pendingCleanupWorkdir = null;
 let pendingDeployment = null;
-let previousSetup = 'cluster';
+let previousSetup = lab.defaultSetup.id;
 let architectureZoom = 1;
 
 function renderPage(focus = false) {
   const pages = {
     './': ['overview', 'Overview', lab.overview, 'Build your environment. Follow every service.'],
+    ...lab.pages,
     ports: ['ports', 'Port assignments', 'Port assignments', 'Browse saved ports for running and stopped deployments.'],
     images: ['images', 'Docker images', 'Docker images', `Browse downloaded ${lab.name} lab images and their version tags.`],
     activity: ['activity', 'Activity', 'Activity', 'Follow image downloads, setup, and startup for the selected deployment.'],
@@ -43,6 +44,7 @@ function renderPage(focus = false) {
   $('#page-description').textContent = description;
   document.title = `${title} · ${lab.name} deployment lab`;
   if (page === 'images') refreshImages();
+  lab.showPage?.(page);
   if (focus) {
     $('#main').focus({ preventScroll: true });
     window.scrollTo(0, 0);
@@ -113,7 +115,7 @@ function renderSetups() {
     option.textContent = setup.label;
     select.append(option);
   }
-  select.value = 'cluster';
+  select.value = lab.defaultSetup.id;
 }
 
 function zoomArchitecture(zoom) {
@@ -209,7 +211,7 @@ function resetDeploymentForm() {
   $('#deploy-error').hidden = true;
   const deployment = state.status?.deployment;
   $('#workdir-base').value = deployment?.workdirBase || state.config.workdirBase || state.config.workdir;
-  $('#setup-variant').value = state.newDeployment ? 'cluster' : deployment?.setup || 'cluster';
+  $('#setup-variant').value = state.newDeployment ? lab.defaultSetup.id : deployment?.setup || lab.defaultSetup.id;
   previousSetup = $('#setup-variant').value;
   for (const input of document.querySelectorAll('#components input')) {
     input.checked = !state.newDeployment && Boolean(deployment?.features.includes(input.value));
@@ -268,6 +270,7 @@ function updateExitPreference() {
 }
 
 function updateControls() {
+  lab.updateControls?.();
   const reviewing = state.previewing || Boolean(pendingDeployment);
   $('#copy-password').disabled = !state.connected || busy() || state.copyingPassword || !state.status?.deployment.exists;
   $('#exit-mode').disabled = !state.connected || state.exiting || state.savingExit || reviewing;
@@ -297,7 +300,7 @@ function updateControls() {
     : base ? `${base}${base.endsWith(suffix) ? '' : suffix}` : 'Enter a deployment directory';
   $('#workdir-hint').textContent = fixedWorkdir ? 'This directory belongs to the selected deployment. Choose New deployment to use another directory or version.'
     : `The version suffix is added automatically. ${lab.exampleVersion} uses _${lab.exampleVersion.replaceAll('.', '')}. Use an absolute path.`;
-  if (deployment?.exists) $('#setup-variant').value = deployment.setup || 'cluster';
+  if (deployment?.exists) $('#setup-variant').value = deployment.setup || lab.defaultSetup.id;
   const setup = selectedSetup();
   $('#setup-variant').disabled = selectionLocked || Boolean(deployment?.exists);
   $('#setup-name').textContent = setup.label;
@@ -716,8 +719,8 @@ async function readStatus() {
     state.wasJobRunning = status.job?.status === 'running';
     if (changed && !state.newDeployment) {
       initializedDeployment = key;
-      if (!status.deployment.exists && wasInitialized) $('#setup-variant').value = 'cluster';
-      previousSetup = status.deployment.exists ? status.deployment.setup || 'cluster' : $('#setup-variant').value;
+      if (!status.deployment.exists && wasInitialized) $('#setup-variant').value = lab.defaultSetup.id;
+      previousSetup = status.deployment.exists ? status.deployment.setup || lab.defaultSetup.id : $('#setup-variant').value;
       for (const input of document.querySelectorAll('#components input')) {
         if (status.deployment.features.includes(input.value)) input.checked = true;
         else if (switched || (!status.deployment.exists && wasInitialized)) input.checked = false;
@@ -879,14 +882,14 @@ $('#exit-dashboard').addEventListener('click', async () => {
   }
 });
 
-$('#copy-password').addEventListener('click', async () => {
-  if ($('#copy-password').disabled) return;
+async function copyPassword(button, account, passwordKey, endpoint, extra = {}) {
+  if (button.disabled || state.copyingPassword) return;
   const workdir = activeWorkdir();
   state.copyingPassword = true;
   updateControls();
   try {
-    if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') throw new Error(`Clipboard access is unavailable. Open the dashboard at its localhost URL or copy ${lab.passwordKey} from .env.`);
-    const contents = api('api/password', { workdir }).then(({ password }) => {
+    if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') throw new Error(`Clipboard access is unavailable. Open the dashboard at its localhost URL or copy ${passwordKey} from .env.`);
+    const contents = api(endpoint, { workdir, ...extra }).then(({ password }) => {
       if (workdir !== activeWorkdir()) throw new Error('The selected deployment changed. Try again.');
       return new Blob([password], { type: 'text/plain' });
     });
@@ -897,16 +900,18 @@ $('#copy-password').addEventListener('click', async () => {
       await navigator.clipboard.write([new ClipboardItem({ 'text/plain': contents })]);
     } catch {
       await contents;
-      throw new Error(`Clipboard access was denied. Allow clipboard access in your browser or copy ${lab.passwordKey} from .env.`);
+      throw new Error(`Clipboard access was denied. Allow clipboard access in your browser or copy ${passwordKey} from .env.`);
     }
-    message(`Password for the ${lab.account} user copied to clipboard.`);
+    message(`Password for the ${account} user copied to clipboard.`);
   } catch (error) {
     message(`Could not copy the password: ${error.message}`, true);
   } finally {
     state.copyingPassword = false;
     updateControls();
   }
-});
+}
+
+$('#copy-password').addEventListener('click', () => copyPassword($('#copy-password'), lab.account, lab.passwordKey, 'api/password'));
 
 $('#preview-architecture').addEventListener('click', () => {
   if (state.architectureOpen) return closeArchitecturePreview();

@@ -103,6 +103,12 @@ def read_catalog(url):
 class Dashboard:
     """One product's selection, credentials, background job and exit policy."""
 
+    default_setup = "cluster"
+
+    def product_actions(self):
+        """Additional product endpoints share the dashboard's request and CSRF checks."""
+        return {}
+
     def discover_legacy(self):
         """Recover one verified pre-catalog lab, including stopped containers."""
         product = self.catalog.product
@@ -202,6 +208,9 @@ class Dashboard:
                 "requirements": self.requirements}
 
     def password(self, data):
+        return self.read_password(data, self.account)
+
+    def read_password(self, data, account, sources=None):
         with self.operation_lock:
             if data.get("workdir") != str(self.workdir):
                 raise ValueError("The deployment directory changed. Refresh and try again.")
@@ -209,7 +218,7 @@ class Dashboard:
                 raise ValueError("The deployment directory changed. Refresh and try again.")
             try:
                 read_identity(self.catalog.product, self.workdir)
-                for filename, pattern in self.credential_sources():
+                for filename, pattern in sources or self.credential_sources():
                     path = self.workdir / filename
                     if path.is_symlink():
                         raise ValueError("The credentials file must not be a symbolic link.")
@@ -223,7 +232,7 @@ class Dashboard:
                         break
             except (OSError, UnicodeError) as error:
                 raise ValueError("Could not read this deployment's credentials. Check its .env file locally.") from error
-            raise ValueError(f"The {self.account} password is not available yet. Wait for setup to finish and check .env.")
+            raise ValueError(f"The {account} password is not available yet. Wait for setup to finish and check .env.")
 
     def settings(self, data):
         value = data.get("exitMode")
@@ -259,7 +268,7 @@ class Dashboard:
             incomplete = None
         except (OSError, ValueError):
             incomplete = "An incomplete deployment marker could not be read. Inspect the deployment files before continuing."
-        setup = "cluster"
+        setup = self.default_setup
         try:
             setup = (workdir / "SETUP").read_text().strip()
             if not any(item["id"] == setup for item in self.setups):
@@ -424,7 +433,7 @@ class Dashboard:
 
     def deployment_target(self, data):
         version = data.get("version")
-        setup = data.get("setup", "cluster")
+        setup = data.get("setup", self.default_setup)
         features = self.selected_features(data.get("features"), setup)
         if not self.compatible(version, features, setup):
             raise ValueError("That version is not compatible with the selected setup and components.")

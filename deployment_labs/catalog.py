@@ -1,4 +1,4 @@
-"""Coordinate host ports and deployment ownership across both product catalogs."""
+"""Coordinate host ports and deployment ownership across product catalogs."""
 
 import argparse
 from contextlib import contextmanager, ExitStack
@@ -18,13 +18,14 @@ from .diagnostics import docker_diagnostic
 BASE_PORTS = {
     "cribl": (9000, 9001, 9010, 9011, 9012, 9013, 9420, 9421, 9514, 8088),
     "elastic": (9200, 9201, 9301, 5601, 8220, 8200, 9000, 3002, 389),
+    "keycloak": (8080, 8100),
 }
-PROJECT_PREFIX = {"cribl": "cribl", "elastic": "es"}
-DEFAULT_DIR = {"cribl": "cribl-lab", "elastic": "elasticstack"}
-PEER = {"cribl": "elastic", "elastic": "cribl"}
+PROJECT_PREFIX = {"cribl": "cribl", "elastic": "es", "keycloak": "keycloak"}
+DEFAULT_DIR = {"cribl": "cribl-lab", "elastic": "elasticstack", "keycloak": "keycloak-lab"}
 VERSIONS = {
     "cribl": re.compile(r"[4-9]\.[0-9]{1,2}\.[0-9]{1,2}"),
     "elastic": re.compile(r"[6-9]\.[0-9]{1,2}\.[0-9]{1,2}"),
+    "keycloak": re.compile(r"26\.(?:[4-9]|[1-9][0-9])\.(?:0|[1-9][0-9]?)"),
 }
 OFFSETS = range(0, 56001, 100)
 FIELDS = "workdir, workdirBase, project, port_offset"
@@ -59,11 +60,11 @@ def read_identity(product, workdir):
         raise ValueError("Deployment metadata must not be a symbolic link.")
     if env_file.exists() and not env_file.is_file():
         raise ValueError("The deployment .env must be a regular file.")
-    # Older Elastic deployments predate PRODUCT. Cribl has always written it.
-    if marker.exists() or (product == "cribl" and any(
+    # Only older Elastic deployments predate PRODUCT.
+    if marker.exists() or (product != "elastic" and any(
             (workdir / name).exists() for name in (".env", "VERSION", "stack-compose.yml"))):
         if not marker.is_file() or marker.read_text().strip() != product:
-            label = "a Cribl" if product == "cribl" else "an Elastic"
+            label = "an Elastic" if product == "elastic" else "a " + product.capitalize()
             raise ValueError(f"This directory is not {label} lab. Choose a separate deployment directory.")
     try:
         lines = env_file.read_text().splitlines()
@@ -153,20 +154,18 @@ def docker_reservations():
 class Catalog:
     """Keep product selections separate while serializing allocations across processes."""
 
-    def __init__(self, path=None, *, peer_path=None):
+    def __init__(self, path=None, *, peer_paths=None):
         self.home = Path.home() if path is None else None
-        self.peer = PEER[self.product]
         if self.home:
-            self.path = catalog_path(self.home, self.product)
-            self.peer_path = catalog_path(self.home, self.peer)
+            self.paths = {name: catalog_path(self.home, name) for name in BASE_PORTS}
         else:
-            self.path = Path(path)
-            self.peer_path = Path(peer_path) if peer_path is not None else None
+            self.paths = {**(peer_paths or {}), self.product: Path(path)}
+        self.path = self.paths[self.product]
 
     @classmethod
     def in_directory(cls, directory):
-        return cls(directory / f".{cls.product}-deployments.sqlite3",
-                   peer_path=directory / f".{PEER[cls.product]}-deployments.sqlite3")
+        paths = {name: directory / f".{name}-deployments.sqlite3" for name in BASE_PORTS}
+        return cls(paths.pop(cls.product), peer_paths=paths)
 
     @contextmanager
     def connection(self, path=None):
@@ -208,19 +207,16 @@ class Catalog:
 
     @contextmanager
     def transaction(self):
-        # Always acquire Cribl first, even for an Elastic CLI invocation. Only the
-        # requesting product writes rows. Keep both locks through its commit.
-        paths = {self.product: self.path}
-        if self.peer_path is not None:
-            paths[self.peer] = self.peer_path
+        # All dashboards and CLI processes acquire the same locks in the same
+        # order. Only the requesting product writes, before any lock is released.
         with ExitStack() as stack:
             databases = {}
-            for product, path in sorted(paths.items()):
+            for product, path in sorted(self.paths.items()):
                 db = stack.enter_context(self.connection(path))
                 db.execute("BEGIN IMMEDIATE")
                 databases[product] = db
-            peer = databases.get(self.peer)
-            others = peer.execute(f"SELECT {FIELDS} FROM deployments").fetchall() if peer else []
+            others = [(name, row) for name, db in databases.items() if name != self.product
+                      for row in db.execute(f"SELECT {FIELDS} FROM deployments")]
             yield databases[self.product], others
             databases[self.product].commit()
 
@@ -248,24 +244,24 @@ class Catalog:
                 raise ValueError(f"Deployment identity or ports conflict with {row['workdir']}. Keep the existing deployment identity unchanged.")
 
     def check_catalog_location(self, workdir):
-        for path in (self.path, self.peer_path):
-            if path and path.resolve().is_relative_to(Path(workdir)):
+        for path in self.paths.values():
+            if path.resolve().is_relative_to(Path(workdir)):
                 raise ValueError("The deployment directory must not contain the deployment catalog.")
 
     def check_peer(self, others, workdir, project, offset, *, check_ports=True):
         directory = Path(workdir)
         ports = host_ports(self.product, offset) if check_ports and offset is not None else set()
-        for row in others:
+        for peer, row in others:
             other = Path(row["workdir"])
             if directory == other or directory in other.parents or other in directory.parents:
-                raise ValueError(f"Deployment directories must not contain one another or be shared with {self.peer.capitalize()}: {workdir} and {other}.")
+                raise ValueError(f"Deployment directories must not contain one another or be shared with {peer.capitalize()}: {workdir} and {other}.")
             if row["project"] is None:
                 continue
             if row["project"] == project:
-                raise ValueError(f"The Docker project is already reserved by {self.peer.capitalize()} in {other}.")
-            conflict = ports & host_ports(self.peer, row["port_offset"])
+                raise ValueError(f"The Docker project is already reserved by {peer.capitalize()} in {other}.")
+            conflict = ports & host_ports(peer, row["port_offset"])
             if conflict:
-                raise ValueError(f"Host port {min(conflict)} conflicts with a saved {self.peer.capitalize()} deployment in {other}. Choose a separate deployment.")
+                raise ValueError(f"Host port {min(conflict)} conflicts with a saved {peer.capitalize()} deployment in {other}. Choose a separate deployment.")
 
     def remember_in(self, database, others, workdir, base=None, *, activating=False):
         self.check_catalog_location(workdir)
@@ -369,16 +365,18 @@ class Catalog:
         reserved_ports = set()
         if self.home is not None:
             reserved_ports, docker_paths = docker_reservations()
-            others.extend(self.legacy_labs(self.peer, docker_paths))
+            for peer in self.paths:
+                if peer != self.product:
+                    others.extend((peer, lab) for lab in self.legacy_labs(peer, docker_paths))
             for lab in self.legacy_labs(self.product, docker_paths):
                 path = lab["workdir"]
                 known = database.execute("SELECT 1 FROM deployments WHERE workdir = ?", (path,)).fetchone()
                 self.remember_in(database, others, path, None if known else lab["workdirBase"])
         project = row["project"] or "_".join((PROJECT_PREFIX[self.product], version.replace(".", ""), hashlib.sha256(workdir.encode()).hexdigest()[:12]))
         self.check_peer(others, workdir, project, row["port_offset"])
-        for other in others:
+        for peer, other in others:
             if other["port_offset"] is not None:
-                reserved_ports.update(host_ports(self.peer, other["port_offset"]))
+                reserved_ports.update(host_ports(peer, other["port_offset"]))
         for other in database.execute("SELECT port_offset FROM deployments WHERE port_offset IS NOT NULL AND workdir != ?", (workdir,)):
             reserved_ports.update(host_ports(self.product, other["port_offset"]))
         required_offset = row["port_offset"] if row["port_offset"] is not None else expected_offset
@@ -416,7 +414,7 @@ class Catalog:
         self.check_catalog_location(workdir)
         # A copied .env may name a different project's Docker resources.
         identity = read_identity(self.product, workdir)
-        if not self.path.exists() and not (self.peer_path and self.peer_path.exists()):
+        if not any(path.exists() for path in self.paths.values()):
             return
         with self.transaction() as (database, others):
             for row in database.execute("SELECT workdir FROM deployments WHERE workdir != ?", (workdir,)):

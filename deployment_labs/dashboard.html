@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>{product} deployment lab · {manager}</title>
+  <title>{product} deployment lab</title>
   <link rel="stylesheet" href="/dashboard.css">
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
@@ -15,14 +15,15 @@
   <header class="topbar">
     <a class="brand" href="./" data-navigation aria-label="{product} deployment lab home">
       {brand_html}
+      <span class="brand-wordmark"><strong>{product}</strong> deployment lab</span>
     </a>
-    <span class="header-divider"></span><span class="workspace-name">{manager}</span>
     <a class="switch-product" href="/"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1.5" y="1.5" width="5" height="5" rx="1"/><rect x="9.5" y="1.5" width="5" height="5" rx="1"/><rect x="1.5" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/></svg>Switch product</a>
   </header>
   <div class="shell">
     <aside class="sidebar" aria-label="Workspace navigation">
       <div class="nav-label">WORKSPACE</div>
       <a class="nav-item active" href="./" data-navigation aria-current="page" title="Overview"><span aria-hidden="true">▦</span> Overview</a>
+      {product_nav}
       <a class="nav-item" href="ports" data-navigation title="Port assignments"><span aria-hidden="true">⇄</span> Port assignments</a>
       <a class="nav-item" href="images" data-navigation title="Docker images"><span aria-hidden="true">▤</span> Docker images</a>
       <a class="nav-item" href="activity" data-navigation title="Activity"><span aria-hidden="true">≡</span> Activity</a>
@@ -40,7 +41,7 @@
             <option value="delete-images">Exit 4: Delete everything, including images</option>
           </select><button type="button" class="button secondary" id="exit-dashboard" disabled>Exit dashboard</button><button type="button" class="button secondary" id="refresh-status"><span aria-hidden="true">↻</span> Refresh</button></div>
           <p class="field-hint" id="exit-hint" aria-live="polite">Containers keep running and their ports stay in use. Restart the dashboard to reconnect.</p>
-          <details class="exit-details"><summary>When the dashboard exits</summary><p class="field-hint">Exit dashboard closes the shared server and applies this choice only to the selected {product} deployment. {other} containers keep running. Ctrl+C and terminal closure apply each product’s exit choice. Switching products or closing a tab keeps the server and deployments running.</p></details>
+          <details class="exit-details"><summary>When the dashboard exits</summary><p class="field-hint">Exit dashboard closes the shared server and applies this choice only to the selected {product} deployment. Other products keep their current state. Ctrl+C and terminal closure apply each product’s exit choice. Switching products or closing a tab keeps the server and deployments running.</p></details>
         </section>
       </div>
       <div id="notice-bar" class="notice" role="status" hidden>
@@ -65,7 +66,7 @@
           <div class="panel-heading"><div><div class="section-kicker">CONFIGURE</div><h2 id="setup-title">Deployment setup</h2><span class="badge info" id="setup-mode" aria-live="polite" hidden>NEW DEPLOYMENT</span></div><span class="step-label">01</span></div>
           <form id="deploy-form">
             <div class="field-heading"><label for="setup-variant">Deployment preset</label><button type="button" class="button secondary compact" id="preview-architecture" aria-controls="architecture-panel" aria-expanded="false" disabled>Preview</button></div>
-            <select id="setup-variant" name="setup" aria-describedby="setup-hint" required disabled><option value="cluster">{cluster}</option></select>
+            <select id="setup-variant" name="setup" aria-describedby="setup-hint" required disabled><option value="{default_setup}">{cluster}</option></select>
             <p class="field-hint" id="setup-hint">Choose the architecture for your lab.</p>
             <div class="base-component"><span class="component-icon cyan" aria-hidden="true">◈</span><div><strong id="setup-name">{cluster}</strong><p id="setup-components">{components}</p><p id="setup-description">Best for: {description}</p></div></div>
             <details id="scenario-guide" class="capability-note" open hidden><summary>Scenario instructions</summary><p class="field-hint">{scenario_hint}</p><ol id="scenario-steps" class="field-hint"></ol><p id="scenario-success" class="field-hint"></p></details>
@@ -107,7 +108,7 @@
               <div class="job-description" id="monitor-job" role="status" hidden><div class="monitor-activity-actions"><a class="text-button monitor-activity-link" href="activity" data-navigation>View activity →</a><button type="button" class="text-button" id="monitor-job-close" aria-label="Dismiss activity in Monitor">×</button></div><span id="monitor-job-indicator" class="job-indicator" aria-hidden="true"></span><div><strong id="monitor-job-title"></strong><p id="monitor-job-detail"></p></div></div>
               <span class="live-status" id="live-status"><span class="dot"></span> Connecting</span>
               <label class="search-field"><span aria-hidden="true">⌕</span><input id="container-search" type="search" placeholder="Find a container…" aria-label="Filter containers by name or image"></label>
-              <div class="monitor-access"><button type="button" class="button secondary compact" id="copy-password" disabled>Copy {username} password</button><a class="button primary compact" id="{link_id}" target="_blank" rel="noreferrer" title="{link_title}" hidden>{open_label}</a></div>
+              <div class="monitor-access">{product_link}<button type="button" class="button secondary compact" id="copy-password" disabled>Copy {username} password</button><a class="button primary compact" id="{link_id}" target="_blank" rel="noreferrer" title="{link_title}" hidden>{open_label}</a></div>
             </div>
             <div id="docker-error" class="inline-error" role="status" hidden></div>
             <div class="table-scroll"><table><thead><tr><th scope="col">Container / image</th><th scope="col">Status</th><th scope="col">Ports</th></tr></thead><tbody id="container-rows"></tbody></table></div>
@@ -127,6 +128,7 @@
         </div>
       </div>
       </div>
+      {product_page}
           <section class="panel ports-panel" id="deployment-ports-panel" data-page="ports" aria-labelledby="deployment-ports-title" hidden>
             <div class="panel-heading"><div><div class="section-kicker">SAVED DEPLOYMENTS</div><h2 id="deployment-ports-title">Port assignments</h2></div></div>
             <div class="deployment-picker">
@@ -136,7 +138,7 @@
             <p class="field-hint" id="deployment-ports-target" aria-live="polite">Loading saved deployment…</p>
             <p class="field-hint" id="deployment-ports-empty" hidden>No port assignments yet. Create a deployment from Overview to see its saved ports.</p>
             <div class="table-scroll"><table><thead><tr><th scope="col">Service</th><th scope="col">Host port</th><th scope="col">Container port</th><th scope="col">Use</th></tr></thead><tbody id="deployment-port-rows"></tbody></table></div>
-            <p class="field-hint">Host ports stay reserved across Cribl and Elastic, even while this deployment is stopped. Container ports can repeat on separate networks. This table shows saved assignments. Availability is checked when creating a lab.</p>
+            <p class="field-hint">Host ports stay reserved across all products, even while this deployment is stopped. Container ports can repeat on separate networks. This table shows saved assignments. Availability is checked when creating a lab.</p>
           </section>
           <section class="panel images-panel" id="images-panel" data-page="images" aria-labelledby="images-title" hidden>
             <div class="panel-heading"><div><div class="section-kicker">LOCAL DOCKER ENGINE</div><h2 id="images-title">Downloaded images <span class="count-badge" id="image-count">—</span></h2></div><button type="button" class="button secondary" id="refresh-images"><span aria-hidden="true">↻</span> Refresh</button></div>
@@ -161,9 +163,9 @@
       <h2 id="deployment-review-title" tabindex="-1" autofocus>Review new deployment</h2>
       <p id="deployment-review-current"></p>
       <div class="review-directory"><strong>New deployment directory (WORKDIR)</strong><code id="deployment-review-workdir"></code></div>
-      <p id="deployment-review-check">These host ports were checked against saved Cribl and Elastic deployments, including stopped labs, and ports in use on this machine. Ports are checked again when you create the deployment.</p>
+      <p id="deployment-review-check">These host ports were checked against all saved deployments, including stopped labs, and ports in use on this machine. Ports are checked again when you create the deployment.</p>
       <div class="table-scroll"><table><thead><tr><th scope="col">Service</th><th scope="col">Host port →</th><th scope="col">Container port</th><th scope="col">Use</th></tr></thead><tbody id="deployment-review-ports"></tbody></table></div>
-      <p class="field-hint">Creating this lab reserves all listed host ports across Cribl and Elastic, including optional components. Container ports can repeat on separate networks.</p>
+      <p class="field-hint">Creating this lab reserves all listed host ports across all products, including optional components. Container ports can repeat on separate networks.</p>
       <p class="field-hint">Nothing has been created or reserved yet. Cancel returns to your draft.</p>
       <div class="dialog-actions"><button type="button" class="button secondary" id="cancel-deployment">Cancel</button><button type="submit" class="button primary" id="confirm-deployment">Create deployment</button></div>
     </form>

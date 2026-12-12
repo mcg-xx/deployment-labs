@@ -62,7 +62,10 @@ class SharedServerTests(unittest.TestCase):
             self.assertEqual(self.request("/" + name, 308), f"/{name}/")
             page = self.request(f"/{name}/")
             self.assertIn(b'href="/">', page)
-            self.assertIn(name.capitalize().encode(), page)
+            self.assertIn(f'<title>{name.capitalize()} deployment lab</title>'.encode(), page)
+            header = page.split(b"</header>")[0]
+            self.assertIn(f'<strong>{name.capitalize()}</strong> deployment lab'.encode(), header)
+            self.assertNotIn(b"manager", header)
             self.assertIn(b'href="/dashboard.css"', page)
             self.assertLess(page.index(b'src="app.js"'), page.index(b'src="/dashboard.js"'))
             for control in ("notice-close", "monitor-job-close", "close-activity", "log-details", "architecture-retry",

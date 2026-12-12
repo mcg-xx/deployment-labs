@@ -43,7 +43,7 @@ header {
 }
 
 main {
-  width: min(856px, 90%);
+  width: min(1216px, 92%);
   margin: auto;
   padding: 54px 0 84px;
   text-align: center;
@@ -58,7 +58,7 @@ h1 {
 p { color: #aab3c3; text-wrap: balance; }
 nav {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 24px;
   margin: 36px 0 28px;
 }
@@ -76,6 +76,7 @@ nav {
 }
 .cribl { --accent: #44dbd4; --tint: 0, 204, 204; }
 .elastic { --accent: #68b7ff; --tint: 54, 162, 239; }
+.keycloak { --accent: #8edafb; --tint: 76, 195, 234; }
 .product:hover {
   border-color: var(--accent);
   background: #22242b;
@@ -137,7 +138,7 @@ h2 { font-size: 26px; font-weight: 650; letter-spacing: -.03em; }
 }
 .note svg { flex: none; }
 
-@media (max-width: 680px) {
+@media (max-width: 870px) {
   main { width: min(420px, 90%); padding: 40px 0; }
   nav { grid-template-columns: 1fr; gap: 18px; margin: 26px 0; }
   .art { aspect-ratio: auto; min-height: 110px; }

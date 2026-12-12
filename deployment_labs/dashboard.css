@@ -132,16 +132,25 @@ p {
 .brand {
   display:flex;
   align-items:center;
-  max-width:100%;
+  width:330px;
   min-width:0;
+  container-type:inline-size;
+  gap:1.5%;
 }
-.header-divider {
-  height:22px;
-  border-left:1px solid var(--border);
+.brand-symbol {
+  flex:none;
+  width:16.36%;
+  aspect-ratio:1;
 }
-.workspace-name {
-  font-size:13px;
-  color:var(--muted);
+.brand-wordmark {
+  /* Scale the 28px wordmark with the 330px logo on narrow screens. */
+  font:8.5cqw/1 Arial,sans-serif;
+  letter-spacing:-.028em;
+  white-space:nowrap;
+  color:#bfc3cc;
+}
+.brand-wordmark strong {
+  color:#fafafa;
 }
 .switch-product {
   margin-left:auto;
@@ -1295,12 +1304,6 @@ dialog input {
   }
   .topbar {
     padding-inline:20px;
-  }
-  .workspace-name {
-    display:none;
-  }
-  .header-divider {
-    display:none;
   }
   main {
     padding:24px 20px;
