@@ -24,7 +24,7 @@ To deploy, run Docker with Compose V2, Bash, and the prerequisites in the releva
 
 ## Repository layout
 
-The [shared application](deployment_labs/) contains the server, dashboard and port allocator. The [Cribl](deployment_labs/cribl/), [Elastic](deployment_labs/elastic/) and [Keycloak](deployment_labs/keycloak/) packages contain each product’s deployment script, presets, scenarios and artwork. The original `cribl-lab/` and `elastic-lab/` paths are relative symlinks for existing commands. The server also works on checkouts with symlinks disabled.
+The [shared application](deployment_labs/) contains the server, dashboard and port allocator. The [Cribl](deployment_labs/cribl/), [Elastic](deployment_labs/elastic/) and [Keycloak](deployment_labs/keycloak/) packages contain each product’s deployment script, presets, scenarios and artwork.
 
 For command-line deployments, use the product script from the repository root. Each example creates a separate lab.
 

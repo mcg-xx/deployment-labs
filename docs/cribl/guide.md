@@ -16,7 +16,7 @@ From the [Deployment Labs root](../../README.md), start the shared web server on
 python3 server.py
 ```
 
-Open **http://127.0.0.1:8765/** and choose **Cribl**, or go directly to **http://127.0.0.1:8765/cribl/**. Use **Switch product** to return to the chooser. Use `python3 server.py --port 8766` to change the shared port. The original `python3 ui/server.py` command from `cribl-lab/` opens the same service. On Windows, run the project inside WSL 2 with Docker Desktop's WSL integration enabled. Linux containers observe the Linux/WSL environment; collecting native Windows events requires a Windows Edge installation.
+Open **http://127.0.0.1:8765/** and choose **Cribl**, or go directly to **http://127.0.0.1:8765/cribl/**. Use **Switch product** to return to the chooser. Use `python3 server.py --port 8766` to change the shared port. From the repository root, `python3 deployment_labs/cribl/ui/server.py` starts the same service. On Windows, run the project inside WSL 2 with Docker Desktop's WSL integration enabled. Linux containers observe the Linux/WSL environment; collecting native Windows events requires a Windows Edge installation.
 
 Allow enough memory and CPU for the chosen number of Cribl containers. Minimal is the smallest starting point; distributed and combined Stream/Edge labs need substantially more resources. Consult [Cribl's deployment requirements](https://docs.cribl.io/stream/deploy-single-instance/) for your selected version and workload. A container reporting healthy is a readiness check, not a performance or capacity guarantee.
 
