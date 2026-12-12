@@ -1,10 +1,9 @@
-#!/usr/bin/env python3
-"""Backend checks use fake registries and processes; no containers are changed."""
+"""Backend checks use fake registries and processes. No containers are changed."""
+
 import http.client
 import io
 import json
 import os
-from pathlib import Path
 import signal
 import socket
 import subprocess
@@ -14,37 +13,101 @@ import threading
 import time
 import unittest
 import xml.etree.ElementTree as ET
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from deployment_labs.elastic.ui import server as ui
 from deployment_labs.web import Server, dashboard_page
+from tests.products import CriblProduct, DashboardHTTP, ElasticProduct
 
 
-class VersionTests(unittest.TestCase):
+class CriblVersionTests(CriblProduct, unittest.TestCase):
+    def test_supported_stable_versions_and_features(self):
+        for version in ["4.0.0", "4.15.0", "5.1.0"]:
+            self.assertTrue(self.ui.compatible(version, ["stack", "datagen"]))
+            self.assertEqual(self.ui.image_repositories(version, ["stack", "edge"]), {"cribl/cribl"})
+        for version in ["3.9.0", "10.0.0", "4.100.0", "4.15.0-beta", "latest", "4.15.0;touch /tmp/no"]:
+            self.assertFalse(self.ui.compatible(version, ["stack"]))
+        self.assertFalse(self.ui.compatible("4.15.0", ["fleet"]))
+        self.assertFalse(self.ui.compatible("4.15.0", ["edge"], "minimal"))
+        self.assertTrue(self.ui.compatible("4.15.0", ["edge"], "hybrid"))
+
+    def test_registry_pagination_filters_stable_tags(self):
+        url = "https://hub.docker.com/v2/repositories/cribl/cribl/tags?page=2"
+        first = {"results": [{"name": tag} for tag in ["4.15.0", "4.15.0-amd64", "4.16.0-beta", "3.9.0"]], "next": url}
+        second = {"results": [{"name": tag} for tag in ["4.14.0", "5.0.0"]], "next": None}
+        with patch.object(self.ui, "read_catalog", side_effect=map(json.dumps, [first, second])) as read:
+            self.assertEqual(self.ui.fetch_tags("cribl/cribl"), {"4.15.0", "4.14.0", "5.0.0"})
+            self.assertEqual(read.call_args_list[1].args[0], url)
+            self.assertEqual(read.call_count, 2)
+
+    def test_registry_rejects_invalid_pagination_and_missing_tags(self):
+        for payload in [{"results": []}, {"results": [{"name": "latest"}]}, [], {},
+                        {"results": [{"name": 12}]},
+                        {"results": [{"name": "4.15.0"}], "next": "https://evil.example/tags"},
+                        {"results": [{"name": "4.15.0"}], "next": "http://hub.docker.com/v2/repositories/cribl/cribl/tags"},
+                        {"results": [{"name": "4.15.0"}], "next": "https://hub.docker.com/v2/repositories/other/image/tags"}]:
+            with self.subTest(payload=payload), patch.object(self.ui, "read_catalog", return_value=json.dumps(payload)), self.assertRaises(ValueError):
+                self.ui.fetch_tags("cribl/cribl")
+        with patch.object(self.ui, "read_catalog", return_value="<html>Unavailable</html>"), self.assertRaises(ValueError):
+            self.ui.fetch_tags("cribl/cribl")
+
+    def test_explicit_cached_fallback_and_no_invented_versions(self):
+        versions = {"4.15.0", "4.14.0", "4.0.0"}
+        worker_daemons = []
+        def tags(repo):
+            self.assertEqual(repo, "cribl/cribl")
+            worker_daemons.append(threading.current_thread().daemon)
+            return versions
+        registry = self.ui.Registry()
+        with patch.object(self.ui.Registry, "fetch_tags", side_effect=tags):
+            result = registry.versions(["stack", "edge"])
+        self.assertEqual(result["versions"], ["4.15.0", "4.14.0", "4.0.0"])
+        self.assertFalse(result["stale"])
+        self.assertTrue(worker_daemons)
+        self.assertTrue(all(worker_daemons))
+        with patch.object(self.ui.Registry, "fetch_tags", side_effect=OSError("offline")):
+            fallback = registry.versions(["stack", "edge"], refresh=True)
+            empty = self.ui.Registry().versions(["stack"])
+        self.assertEqual(fallback["versions"], result["versions"])
+        self.assertTrue(fallback["stale"])
+        self.assertIn("cached", fallback["error"])
+        self.assertEqual(empty["versions"], [])
+        self.assertIn("No complete", empty["error"])
+
+    def test_presets_share_the_official_cribl_image(self):
+        with patch.object(self.ui.Registry, "fetch_tags", return_value={"4.0.0", "4.15.0", "3.0.0"}) as fetch:
+            for setup in self.ui.SETUPS:
+                with self.subTest(setup=setup["id"]):
+                    result = self.ui.Registry().versions(["stack"], setup=setup["id"])
+                    self.assertEqual(result["versions"], ["4.15.0", "4.0.0"])
+            self.assertTrue(all(call.args == ("cribl/cribl",) for call in fetch.call_args_list))
+
+
+class ElasticVersionTests(ElasticProduct, unittest.TestCase):
     def test_compatibility_and_namespaces(self):
-        self.assertFalse(ui.compatible("7.16.0", ["apm"]))
-        self.assertTrue(ui.compatible("7.15.2", ["apm"]))
-        self.assertFalse(ui.compatible("7.15.2", ["apm", "fleet"]))
-        self.assertFalse(ui.compatible("9.0.0", ["entsearch"]))
-        self.assertFalse(ui.compatible("7.12.0", ["fleet"]))
-        self.assertFalse(ui.compatible("6.4.0", ["monitor"]))
-        self.assertFalse(ui.compatible("6.8.0", ["ldap"]))
-        self.assertFalse(ui.compatible("9.0.0;touch /tmp/no", ["stack"]))
+        self.assertFalse(self.ui.compatible("7.16.0", ["apm"]))
+        self.assertTrue(self.ui.compatible("7.15.2", ["apm"]))
+        self.assertFalse(self.ui.compatible("7.15.2", ["apm", "fleet"]))
+        self.assertFalse(self.ui.compatible("9.0.0", ["entsearch"]))
+        self.assertFalse(self.ui.compatible("7.12.0", ["fleet"]))
+        self.assertFalse(self.ui.compatible("6.4.0", ["monitor"]))
+        self.assertFalse(self.ui.compatible("6.8.0", ["ldap"]))
+        self.assertFalse(self.ui.compatible("9.0.0;touch /tmp/no", ["stack"]))
         for version, namespace in [("7.15.0", "beats/elastic-agent"), ("8.1.0", "beats/elastic-agent-complete"), ("9.0.0", "elastic-agent/elastic-agent-complete")]:
-            self.assertIn(namespace, ui.image_repositories(version, ["fleet"]))
+            self.assertIn(namespace, self.ui.image_repositories(version, ["fleet"]))
 
     def test_registry_pagination_filters_and_validates_destination(self):
         first = ''.join(f'<a href="/r/elasticsearch/elasticsearch:{tag}">image</a>' for tag in ["9.0.0", "9.0.0-amd64", "9.1.0-SNAPSHOT", "5.6.0"])
         first += '<a href="?limit=1000&amp;offset=1000&amp;show_snapshots=false">Page 2</a>'
         first += '<a href="https://evil.example/r/elasticsearch/elasticsearch?offset=1">External</a>'
         second = ''.join(f'<a href="/r/elasticsearch/elasticsearch:{tag}">image</a>' for tag in ["8.19.1", "7.17.2"])
-        with patch.object(ui, "read_catalog", side_effect=[first, second]) as read:
-            self.assertEqual(ui.fetch_tags("elasticsearch/elasticsearch"), {"9.0.0", "8.19.1", "7.17.2"})
+        with patch.object(self.ui, "read_catalog", side_effect=[first, second]) as read:
+            self.assertEqual(self.ui.fetch_tags("elasticsearch/elasticsearch"), {"9.0.0", "8.19.1", "7.17.2"})
             self.assertIn("offset=1000", read.call_args_list[1].args[0])
             self.assertEqual(read.call_count, 2)
-        with patch.object(ui, "read_catalog", return_value='<html>No images</html>'):
+        with patch.object(self.ui, "read_catalog", return_value='<html>No images</html>'):
             with self.assertRaises(ValueError):
-                ui.fetch_tags("elasticsearch/elasticsearch")
+                self.ui.fetch_tags("elasticsearch/elasticsearch")
 
     def test_intersection_and_explicit_cached_fallback(self):
         versions = {"9.1.0", "9.0.0", "8.19.1", "7.15.2", "7.12.0"}
@@ -56,16 +119,16 @@ class VersionTests(unittest.TestCase):
             if repo == "elastic-agent/elastic-agent-complete":
                 return {"9.0.0"}
             return versions
-        registry = ui.Registry()
-        with patch.object(ui.Registry, "fetch_tags", side_effect=tags):
+        registry = self.ui.Registry()
+        with patch.object(self.ui.Registry, "fetch_tags", side_effect=tags):
             result = registry.versions(["stack", "fleet"])
         self.assertEqual(result["versions"], ["9.0.0", "8.19.1", "7.15.2"])
         self.assertFalse(result["stale"])
         self.assertTrue(worker_daemons)
         self.assertTrue(all(worker_daemons))
-        with patch.object(ui.Registry, "fetch_tags", side_effect=OSError("offline")):
+        with patch.object(self.ui.Registry, "fetch_tags", side_effect=OSError("offline")):
             fallback = registry.versions(["stack", "fleet"], refresh=True)
-            empty = ui.Registry().versions(["stack"])
+            empty = self.ui.Registry().versions(["stack"])
         self.assertEqual(fallback["versions"], result["versions"])
         self.assertTrue(fallback["stale"])
         self.assertIn("cached", fallback["error"])
@@ -80,10 +143,10 @@ class VersionTests(unittest.TestCase):
             repositories.append(repo)
             return {"8.19.1"} if repo == "elastic-agent/elastic-agent-complete" else versions
 
-        with patch.object(ui.Registry, "fetch_tags", side_effect=tags):
-            for setup in ui.SETUPS:
+        with patch.object(self.ui.Registry, "fetch_tags", side_effect=tags):
+            for setup in self.ui.SETUPS:
                 with self.subTest(setup=setup["id"]):
-                    result = ui.Registry().versions(["stack"], setup=setup["id"])
+                    result = self.ui.Registry().versions(["stack"], setup=setup["id"])
                     expected = ["9.0.0", "8.19.1", "7.15.2", "6.8.0"] if setup["id"] == "cluster" else ["9.0.0", "8.19.1"]
                     if setup["id"] == "ingestion":
                         expected = ["8.19.1"]
@@ -91,19 +154,20 @@ class VersionTests(unittest.TestCase):
         self.assertIn("elastic-agent/elastic-agent-complete", repositories)
 
 
-class DashboardTests(unittest.TestCase):
+class DashboardTests:
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        self.dashboard = ui.Dashboard(Path(self.temp.name) / "elasticstack")
-        self.dashboard.registry.versions = MagicMock(return_value={"versions": ["9.0.0", "7.15.2"]})
+        self.dashboard = self.ui.Dashboard(Path(self.temp.name) / self.base)
+        self.dashboard.registry.versions = MagicMock(return_value={"versions": [self.installed_version, self.older_version]})
         available = patch("deployment_labs.catalog.ports_available", return_value=True)
         available.start()
         self.addCleanup(available.stop)
 
-    def existing(self, version="9.0.0", features=("stack",)):
+    def existing(self, version=None, features=("stack",)):
         self.dashboard.workdir.mkdir()
-        (self.dashboard.workdir / "VERSION").write_text(version)
+        self.mark_legacy_lab(self.dashboard.workdir)
+        (self.dashboard.workdir / "VERSION").write_text(version or self.installed_version)
         saved = self.dashboard.catalog.get(self.dashboard.workdir)
         if saved and saved["project"]:
             (self.dashboard.workdir / ".env").write_text(f'COMPOSE_PROJECT_NAME={saved["project"]}\nPORT_OFFSET={saved["port_offset"]}\n')
@@ -112,66 +176,12 @@ class DashboardTests(unittest.TestCase):
 
     def test_deploy_order_and_existing_addons(self):
         with patch.object(self.dashboard, "start_job", return_value={}) as job:
-            self.dashboard.deploy({"version": "9.0.0", "features": ["monitor", "fleet"]})
-            self.assertEqual([feature for feature, _ in job.call_args.args[0]], ["stack", "fleet", "monitor"])
-            self.assertEqual(job.call_args.args[0][0][1], ["bash", str(ui.ROOT / "script.sh"), "stack", "9.0.0"])
-            self.existing(features=("stack", "fleet"))
-            self.dashboard.deploy({"version": "9.0.0", "features": ["stack", "fleet", "monitor"]})
-            self.assertEqual([feature for feature, _ in job.call_args.args[0]], ["monitor"])
-
-    def test_deploy_validation_and_conflicts(self):
-        for payload in [{"version": "9.0.0", "features": ["unknown"]}, {"version": "9.0.0", "features": "fleet"}, {"version": "9.0.1", "features": ["stack"]}, {"version": "9.0.0 && id", "features": []}]:
-            with self.assertRaises(ValueError):
-                self.dashboard.deploy(payload)
-        self.existing(version="7.15.2", features=("stack", "apm"))
-        with self.assertRaisesRegex(ValueError, "conflict"):
-            self.dashboard.deploy({"version": "7.15.2", "features": ["fleet"]})
-        with self.assertRaisesRegex(ValueError, "different"):
-            self.dashboard.deploy({"version": "9.0.0", "features": ["fleet"]})
-        self.dashboard.job = {"status": "running"}
-        with self.assertRaisesRegex(ValueError, "already running"):
-            self.dashboard.deploy({"version": "7.15.2", "features": ["stack"]})
-
-    def test_presets_are_configured_and_deploy_the_selected_topology(self):
-        self.assertEqual([setup["label"] for setup in self.dashboard.config()["setups"][:6]], [
-            "Minimal lab", "Cluster lab", "Data lifecycle lab", "Ingestion lab", "Multi-cluster lab", "Dedicated-role lab",
-        ])
-        self.assertEqual({setup["id"] for setup in self.dashboard.config()["setups"][6:]}, set(ui.SCENARIOS))
-        with patch.object(self.dashboard, "start_job", return_value={}) as job:
-            for setup in ui.SETUPS:
-                with self.subTest(setup=setup["id"]):
-                    self.dashboard.deploy({"version": "9.0.0", "setup": setup["id"], "features": []})
-                    commands = job.call_args.args[0]
-                    command = ["bash", str(ui.ROOT / "script.sh"), "stack", "9.0.0"]
-                    if setup["id"] != "cluster":
-                        command.append(setup["id"])
-                    self.assertEqual(commands[0], ("stack", command))
-                    self.assertEqual([feature for feature, _ in commands], ["stack", *setup["features"]])
-                    self.assertEqual(self.dashboard.registry.versions.call_args.args[0], ["stack", *setup["features"]])
-
-    def test_presets_validate_input_versions_and_keep_existing_topology(self):
-        with patch.object(self.dashboard, "start_job") as job:
-            for setup in [None, True, [], {}, "", "unknown", "minimal;id"]:
-                with self.subTest(setup=setup), self.assertRaisesRegex(ValueError, "supported deployment setup"):
-                    self.dashboard.deploy({"version": "9.0.0", "setup": setup, "features": []})
-            for setup in ui.SETUPS:
-                if setup["id"] != "cluster":
-                    with self.subTest(setup=setup["id"]), self.assertRaisesRegex(ValueError, "not compatible"):
-                        self.dashboard.deploy({"version": "7.15.2", "setup": setup["id"], "features": []})
-            with self.assertRaisesRegex(ValueError, "not compatible"):
-                self.dashboard.deploy({"version": "7.15.2", "setup": "ingestion", "features": ["apm"]})
-            job.assert_not_called()
-            self.dashboard.registry.versions.assert_not_called()
-            self.existing()
-            self.assertEqual(self.dashboard.deployment()["setup"], "cluster")
-            with self.assertRaisesRegex(ValueError, "different setup"):
-                self.dashboard.deploy({"version": "9.0.0", "setup": "minimal", "features": []})
-            (self.dashboard.workdir / "SETUP").write_text("minimal\n")
-            self.assertEqual(self.dashboard.deployment()["setup"], "minimal")
-            with self.assertRaisesRegex(ValueError, "different setup"):
-                self.dashboard.deploy({"version": "9.0.0", "features": ["monitor"]})
-            self.dashboard.deploy({"version": "9.0.0", "setup": "minimal", "features": ["monitor"]})
-            self.assertEqual(job.call_args.args[0], [("monitor", ["bash", str(ui.ROOT / "script.sh"), "monitor", "9.0.0"])])
+            self.dashboard.deploy({"version": self.installed_version, "features": [self.extra, self.addon]})
+            self.assertEqual([feature for feature, _ in job.call_args.args[0]], ["stack", self.addon, self.extra])
+            self.assertEqual(job.call_args.args[0][0][1], ["bash", str(self.ui.ROOT / "script.sh"), "stack", self.installed_version])
+            self.existing(features=("stack", self.addon))
+            self.dashboard.deploy({"version": self.installed_version, "features": ["stack", self.addon, self.extra]})
+            self.assertEqual([feature for feature, _ in job.call_args.args[0]], [self.extra])
 
     def test_invalid_persisted_setup_blocks_deploy_without_reinterpreting_it(self):
         self.existing()
@@ -182,11 +192,11 @@ class DashboardTests(unittest.TestCase):
                 self.assertIsNone(deployment["setup"])
                 self.assertIn("setup", deployment["incomplete"])
                 with self.assertRaisesRegex(ValueError, "setup"):
-                    self.dashboard.deploy({"version": "9.0.0", "features": ["monitor"]})
+                    self.dashboard.deploy({"version": self.installed_version, "features": [self.extra]})
         self.dashboard.registry.versions.assert_not_called()
 
     def test_actions_scoped_skip_one_shots_and_reject_unsupported_actions(self):
-        containers = [{"id": "a" * 12, "service": "setup", "state": "exited"}, {"id": "b" * 12, "service": "es01", "state": "running"}]
+        containers = [{"id": "a" * 12, "service": "setup", "state": "exited"}, {"id": "b" * 12, "service": self.worker, "state": "running"}]
         with patch.object(self.dashboard, "containers", return_value=({"available": True}, containers)), patch.object(self.dashboard, "start_job") as job:
             self.dashboard.action({"action": "start"})
             self.assertEqual(job.call_args.args[0], [("start", ["docker", "start", "b" * 12])])
@@ -201,8 +211,8 @@ class DashboardTests(unittest.TestCase):
     def test_individual_actions_target_only_the_selected_container(self):
         containers = [
             {"id": "a" * 12, "service": "setup", "state": "exited"},
-            {"id": "b" * 12, "service": "es01", "state": "running"},
-            {"id": "c" * 64, "service": "es02", "state": "exited"},
+            {"id": "b" * 12, "service": self.worker, "state": "running"},
+            {"id": "c" * 64, "service": self.second_worker, "state": "exited"},
         ]
         with patch.object(self.dashboard, "containers", return_value=({"available": True}, containers)), patch.object(self.dashboard, "start_job") as job:
             for action in ["start", "stop", "restart"]:
@@ -224,7 +234,7 @@ class DashboardTests(unittest.TestCase):
                 with self.subTest(target=target), self.assertRaisesRegex(ValueError, "valid container identifier"):
                     self.dashboard.action({"action": "start", "containerId": target})
             containers.assert_not_called()
-            containers.return_value = ({"available": True}, [{"id": "a" * 64, "service": "es01", "state": "running"}])
+            containers.return_value = ({"available": True}, [{"id": "a" * 64, "service": self.worker, "state": "running"}])
             for target in ["b" * 12, "a" * 12]:
                 for action in ["start", "stop", "restart"]:
                     with self.subTest(target=target, action=action), self.assertRaisesRegex(ValueError, "no longer available in this deployment"):
@@ -241,7 +251,7 @@ class DashboardTests(unittest.TestCase):
 
     def test_individual_start_and_restart_reject_one_shot_setup_containers(self):
         with patch.object(self.dashboard, "containers") as containers, patch.object(self.dashboard, "start_job") as job:
-            for service in ui.ONE_SHOT_SERVICES:
+            for service in self.ui.ONE_SHOT_SERVICES:
                 containers.return_value = ({"available": True}, [{"id": "a" * 12, "service": service, "state": "exited"}])
                 for action in ["start", "restart"]:
                     with self.subTest(service=service, action=action), self.assertRaisesRegex(ValueError, "One-shot"):
@@ -271,8 +281,8 @@ class DashboardTests(unittest.TestCase):
 
     def test_individual_action_process_failures_are_reported_without_touching_other_containers(self):
         containers = [
-            {"id": "a" * 12, "service": "es01", "state": "exited"},
-            {"id": "b" * 12, "service": "es02", "state": "running"},
+            {"id": "a" * 12, "service": self.worker, "state": "exited"},
+            {"id": "b" * 12, "service": self.second_worker, "state": "running"},
         ]
         for action in ["start", "stop", "restart"]:
             with self.subTest(action=action):
@@ -316,7 +326,7 @@ class DashboardTests(unittest.TestCase):
                     targets = ["a" * 12, "b" * 12] + (["c" * 12] if action == "stop" else [])
                     expected = [("unpause", ["docker", "unpause", "b" * 12]), ("stop", ["docker", "stop", "--time", "10", *targets])]
                     if action != "stop":
-                        expected.append((action, ["bash", str(ui.ROOT / "script.sh"), "cleanup"] + (["--images"] if action == "delete-images" else [])))
+                        expected.append((action, ["bash", str(self.ui.ROOT / "script.sh"), "cleanup"] + (["--images"] if action == "delete-images" else [])))
                     self.assertEqual(job.call_args.args[0], expected)
         self.assertEqual(self.dashboard.exit_mode, "keep")
         self.assertFalse(self.dashboard.stopping.is_set())
@@ -324,7 +334,7 @@ class DashboardTests(unittest.TestCase):
     def test_immediate_cleanup_handles_no_containers_and_rejects_busy_or_invalid_targets(self):
         with patch.object(self.dashboard, "containers", return_value=({"available": True}, [])), patch.object(self.dashboard, "start_job") as job:
             self.dashboard.action({"action": "delete", "confirmation": "DELETE"})
-            self.assertEqual(job.call_args.args[0], [("delete", ["bash", str(ui.ROOT / "script.sh"), "cleanup"])])
+            self.assertEqual(job.call_args.args[0], [("delete", ["bash", str(self.ui.ROOT / "script.sh"), "cleanup"])])
             job.reset_mock()
             self.dashboard.job = {"status": "running"}
             with self.assertRaisesRegex(ValueError, "already running"):
@@ -337,8 +347,8 @@ class DashboardTests(unittest.TestCase):
             job.assert_not_called()
 
     def test_docker_status_and_unavailable(self):
-        row = {"ID": "a" * 12, "Names": "es01", "Image": "docker.elastic.co/elasticsearch/elasticsearch:9.0.0", "State": "running", "Status": "Up 3 minutes (healthy)", "Ports": "0.0.0.0:9200->9200/tcp", "Labels": "com.docker.compose.project=es,com.docker.compose.service=es01"}
-        record = {"container": row, "project": self.dashboard.project(), "workdir": str(self.dashboard.workdir), "service": "es01"}
+        row = {"ID": "a" * 12, "Names": self.worker, "Image": self.registry_image, "State": "running", "Status": "Up 3 minutes (healthy)", "Ports": self.published_port, "Labels": self.labels}
+        record = {"container": row, "project": self.dashboard.project(), "workdir": str(self.dashboard.workdir), "service": self.worker}
         with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0, json.dumps(record), "")) as run:
             status = self.dashboard.status()
             self.assertTrue(status["docker"]["available"])
@@ -351,7 +361,7 @@ class DashboardTests(unittest.TestCase):
         with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0, json.dumps(row), "")) as run:
             docker, containers = self.dashboard.containers()
             self.assertTrue(docker["available"])
-            self.assertEqual(containers[0]["service"], "es01")
+            self.assertEqual(containers[0]["service"], self.worker)
             self.assertEqual(run.call_args.args[0], ["docker", "ps", "-a", "--filter", "label=com.docker.compose.project=" + self.dashboard.project(),
                                                    "--filter", "label=com.docker.compose.project.working_dir=" + str(self.dashboard.workdir), "--format", "{{json .}}"])
         with patch.object(subprocess, "run", side_effect=FileNotFoundError("docker not installed")):
@@ -377,7 +387,7 @@ class DashboardTests(unittest.TestCase):
         self.existing()
         for mode in ["keep", "stop", "delete", "delete-images"]:
             with self.subTest(mode=mode):
-                dashboard = ui.Dashboard(self.dashboard.workdir)
+                dashboard = self.ui.Dashboard(self.dashboard.workdir)
                 dashboard.settings({"exitMode": mode, "confirmation": "DELETE"})
                 with patch.object(dashboard, "stop_containers") as stop_containers, patch.object(dashboard, "cleanup_deployment") as cleanup:
                     dashboard.shutdown()
@@ -393,7 +403,7 @@ class DashboardTests(unittest.TestCase):
     def test_exit_does_not_delete_if_owned_process_cannot_stop(self):
         for mode in ["delete", "delete-images"]:
             with self.subTest(mode=mode):
-                dashboard = ui.Dashboard(self.dashboard.workdir)
+                dashboard = self.ui.Dashboard(self.dashboard.workdir)
                 dashboard.settings({"exitMode": mode, "confirmation": "DELETE"})
                 dashboard.process = MagicMock(pid=12345)
                 dashboard.worker = MagicMock()
@@ -406,7 +416,7 @@ class DashboardTests(unittest.TestCase):
         self.existing()
         for failure in ["stop_containers", "cleanup_deployment"]:
             with self.subTest(failure=failure):
-                dashboard = ui.Dashboard(self.dashboard.workdir)
+                dashboard = self.ui.Dashboard(self.dashboard.workdir)
                 dashboard.settings({"exitMode": "delete-images", "confirmation": "DELETE"})
                 with patch.object(dashboard, "stop_containers") as stop, patch.object(dashboard, "cleanup_deployment") as cleanup, patch("sys.stderr", new=io.StringIO()):
                     (stop if failure == "stop_containers" else cleanup).side_effect = RuntimeError("Docker unavailable")
@@ -424,7 +434,7 @@ class DashboardTests(unittest.TestCase):
             with self.subTest(remove_images=remove_images), patch.object(subprocess, "Popen", return_value=process) as popen, patch("sys.stdout", new=io.StringIO()):
                 with self.assertRaisesRegex(RuntimeError, "cleanup failed"):
                     self.dashboard.cleanup_deployment(remove_images=remove_images)
-                self.assertEqual(popen.call_args.args[0], ["bash", str(ui.ROOT / "script.sh"), "cleanup"] + (["--images"] if remove_images else []))
+                self.assertEqual(popen.call_args.args[0], ["bash", str(self.ui.ROOT / "script.sh"), "cleanup"] + (["--images"] if remove_images else []))
                 self.assertTrue(popen.call_args.kwargs["start_new_session"])
 
     def test_cleanup_timeout_kills_owned_process_group(self):
@@ -473,16 +483,16 @@ class DashboardTests(unittest.TestCase):
             self.dashboard.action({"action": "start"})
 
     def test_restarted_dashboard_rediscovers_existing_deployment_and_live_containers(self):
-        self.existing(features=("stack", "fleet"))
-        row = {"ID": "a" * 12, "Names": "es-es01-1", "Image": "elasticsearch:9.0.0", "State": "running", "Status": "Up 1 hour (healthy)", "Ports": "0.0.0.0:9200->9200/tcp", "Labels": "com.docker.compose.project=es,com.docker.compose.service=es01"}
+        self.existing(features=("stack", self.addon))
+        row = {"ID": "a" * 12, "Names": self.container_name, "Image": self.local_image, "State": "running", "Status": "Up 1 hour (healthy)", "Ports": self.published_port, "Labels": self.labels}
         self.dashboard.shutdown()
-        reloaded = ui.Dashboard(self.dashboard.workdir)
-        record = {"container": row, "project": reloaded.project(), "workdir": str(reloaded.workdir), "service": "es01"}
+        reloaded = self.ui.Dashboard(self.dashboard.workdir)
+        record = {"container": row, "project": reloaded.project(), "workdir": str(reloaded.workdir), "service": self.worker}
         with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0, json.dumps(record), "")) as run:
             status = reloaded.status()
-        self.assertEqual(status["deployment"]["features"], ["stack", "fleet"])
-        self.assertEqual(status["deployment"]["version"], "9.0.0")
-        self.assertEqual(status["containers"][0]["name"], "es-es01-1")
+        self.assertEqual(status["deployment"]["features"], ["stack", self.addon])
+        self.assertEqual(status["deployment"]["version"], self.installed_version)
+        self.assertEqual(status["containers"][0]["name"], self.container_name)
         self.assertEqual(status["containers"][0]["ports"], row["Ports"])
         self.assertIsNone(status["job"])
         self.assertNotEqual(reloaded.config()["instanceId"], self.dashboard.config()["instanceId"])
@@ -498,7 +508,7 @@ class DashboardTests(unittest.TestCase):
         process.wait.return_value = 1
         process.returncode = 1
         with patch.object(subprocess, "Popen", return_value=process) as popen:
-            self.dashboard.run_job([("stack", ["bash", "script.sh", "stack", "9.0.0"]), ("fleet", ["bash", "script.sh", "fleet", "9.0.0"])])
+            self.dashboard.run_job([("stack", ["bash", "script.sh", "stack", self.installed_version]), (self.addon, ["bash", "script.sh", self.addon, self.installed_version])])
         self.assertEqual(popen.call_count, 1)
         self.assertEqual(self.dashboard.job["status"], "failed")
         self.assertNotIn("hidden-value", "\n".join(self.dashboard.job["logs"]))
@@ -509,77 +519,10 @@ class DashboardTests(unittest.TestCase):
             self.dashboard.append_log(str(number))
         self.assertEqual(len(self.dashboard.job["logs"]), 200)
 
-    def test_addon_failures_continue_queue_and_remain_reported_after_success(self):
-        self.existing()
-        for outcomes in [
-            [("stack", 0), ("snapshot", 1), ("ldap", 0)],
-            [("snapshot", 1), ("ldap", 0)],
-            [("snapshot", 1)],
-            [("snapshot", 1), ("entsearch", 2), ("ldap", 0)],
-            [("snapshot", 1), ("entsearch", 2), ("ldap", 3)],
-            [("snapshot", 0), ("ldap", 1)],
-            [("snapshot", 0), ("ldap", 0)],
-        ]:
-            with self.subTest(outcomes=outcomes):
-                self.dashboard.job = {"status": "running", "logs": []}
-                processes = []
-                failures = [feature for feature, code in outcomes if code]
-                commands = [(feature, ["bash", "script.sh", feature, "9.0.0"]) for feature, _ in outcomes]
-                for feature, code in outcomes:
-                    process = MagicMock()
-                    process.__enter__.return_value = process
-                    process.stdout = io.StringIO(f"Deploying {feature}\n")
-                    process.wait.return_value = code
-                    process.returncode = code
-                    processes.append(process)
-                with patch.object(subprocess, "Popen", side_effect=processes) as popen:
-                    self.dashboard.run_job(commands)
-                self.assertEqual([call.args[0] for call in popen.call_args_list], [command for _, command in commands])
-                self.assertEqual(self.dashboard.job["status"], "failed" if failures else "succeeded")
-                self.assertEqual(self.dashboard.job["phase"], "failed" if failures else "completed")
-                self.assertIsNotNone(self.dashboard.job["finishedAt"])
-                self.assertIsNone(self.dashboard.process)
-                incomplete = ui.Dashboard(self.dashboard.workdir).deployment()["incomplete"]
-                if failures:
-                    self.assertIn(f"failed components: {', '.join(failures)}.", self.dashboard.job["error"])
-                    self.assertIn(self.dashboard.job["error"], self.dashboard.job["logs"])
-                    self.assertIn(f"Setup for {', '.join(failures)} is unfinished.", incomplete)
-                    for feature, code in outcomes:
-                        if code:
-                            self.assertTrue(any(f"{feature} failed (exit {code})" in line and "Continuing" in line for line in self.dashboard.job["logs"]))
-                else:
-                    self.assertIsNone(self.dashboard.job["error"])
-                    self.assertIsNone(incomplete)
-
-    def test_shutdown_during_later_addon_preserves_prior_failures_and_stops_queue(self):
-        self.existing()
-        self.dashboard.job = {"status": "running", "logs": []}
-
-        def start(command, **kwargs):
-            self.assertEqual(self.dashboard.job["status"], "running")
-            process = MagicMock()
-            process.__enter__.return_value = process
-            process.stdout = io.StringIO("")
-            process.wait.return_value = process.returncode = 1
-            if command[2] == "entsearch":
-                self.assertIn("snapshot, entsearch", self.dashboard.deployment()["incomplete"])
-                self.dashboard.stopping.set()
-            return process
-
-        commands = [(feature, ["bash", "script.sh", feature, "8.1.0"]) for feature in ["snapshot", "entsearch", "ldap"]]
-        with patch.object(subprocess, "Popen", side_effect=start) as popen:
-            self.dashboard.run_job(commands)
-        self.assertEqual(popen.call_count, 2)
-        self.assertEqual(self.dashboard.job["status"], "failed")
-        self.assertEqual(self.dashboard.job["phase"], "interrupted")
-        self.assertIn("interrupted", self.dashboard.job["error"])
-        self.assertIn("snapshot, entsearch", self.dashboard.deployment()["incomplete"])
-        self.assertIsNone(self.dashboard.process)
-
     def test_immediate_cleanup_tracks_processes_and_reports_stop_or_cleanup_errors(self):
         unpause = ("unpause", ["docker", "unpause", "a" * 12])
         stop = ("stop", ["docker", "stop", "--time", "10", "a" * 12])
-        cleanup = ("delete", ["bash", str(ui.ROOT / "script.sh"), "cleanup"])
+        cleanup = ("delete", ["bash", str(self.ui.ROOT / "script.sh"), "cleanup"])
         for commands, return_codes, expected in [
             ([unpause, stop, cleanup], [1, 0, 0], "succeeded"),
             ([stop, cleanup], [1], "failed"),
@@ -616,14 +559,14 @@ class DashboardTests(unittest.TestCase):
         process.wait.return_value = 1
         process.returncode = 1
         with patch.object(subprocess, "Popen", return_value=process):
-            self.dashboard.run_job([("fleet", ["bash", "script.sh", "fleet", "9.0.0"])])
-        (self.dashboard.workdir / "fleet-compose.yml").touch()
-        reloaded = ui.Dashboard(self.dashboard.workdir)
-        self.assertIn("fleet", reloaded.deployment()["incomplete"])
+            self.dashboard.run_job([(self.addon, ["bash", "script.sh", self.addon, self.installed_version])])
+        (self.dashboard.workdir / f"{self.addon}-compose.yml").touch()
+        reloaded = self.ui.Dashboard(self.dashboard.workdir)
+        self.assertIn(self.addon, reloaded.deployment()["incomplete"])
         self.assertRegex(reloaded.deployment()["incomplete"], "Stop and delete in Monitor.*wait for cleanup")
         self.assertNotIn("Delete deployment", reloaded.deployment()["incomplete"])
         with self.assertRaisesRegex(ValueError, "unfinished"):
-            reloaded.deploy({"version": "9.0.0", "features": ["fleet"]})
+            reloaded.deploy({"version": self.installed_version, "features": [self.addon]})
         # Lifecycle actions must not erase evidence of failed setup.
         process.wait.return_value = 0
         process.returncode = 0
@@ -631,26 +574,346 @@ class DashboardTests(unittest.TestCase):
             self.dashboard.run_job([("stop", ["docker", "stop", "abc"])])
         self.assertIsNotNone(reloaded.deployment()["incomplete"])
         with patch.object(subprocess, "Popen", return_value=process):
-            self.dashboard.run_job([("fleet", ["bash", "script.sh", "fleet", "9.0.0"])])
+            self.dashboard.run_job([(self.addon, ["bash", "script.sh", self.addon, self.installed_version])])
         self.assertIsNone(reloaded.deployment()["incomplete"])
 
+    def test_presets_are_configured_and_deploy_the_selected_topology(self):
+        self.assertEqual([setup["label"] for setup in self.dashboard.config()["setups"][:6]], self.preset_labels)
+        self.assertEqual({setup["id"] for setup in self.dashboard.config()["setups"][6:]}, set(self.ui.SCENARIOS))
+        with patch.object(self.dashboard, "start_job", return_value={}) as job:
+            for setup in self.ui.SETUPS:
+                with self.subTest(setup=setup["id"]):
+                    self.dashboard.deploy({"version": self.installed_version, "setup": setup["id"], "features": []})
+                    commands = job.call_args.args[0]
+                    command = ["bash", str(self.ui.ROOT / "script.sh"), "stack", self.installed_version]
+                    if setup["id"] != "cluster":
+                        command.append(setup["id"])
+                    self.assertEqual(commands[0], ("stack", command))
+                    self.assertEqual([feature for feature, _ in commands], ["stack", *setup["features"]])
+                    self.assertEqual(self.dashboard.registry.versions.call_args.args[0], ["stack", *setup["features"]])
 
-class PasswordTests(unittest.TestCase):
+
+class CriblDashboardTests(CriblProduct, DashboardTests, unittest.TestCase):
+    preset_labels = ["Minimal lab", "Distributed Stream lab", "Scaled Stream lab", "Standalone Edge lab", "Stream + Edge lab", "Multi-instance lab"]
+    older_version = "4.12.0"
+    second_worker = "worker2"
+    registry_image = "cribl/cribl:4.14.0"
+    published_port = "127.0.0.1:9010->9000/tcp"
+    labels = "com.docker.compose.project=cribl_test,com.docker.compose.service=worker1"
+    container_name = "cribl-worker1-1"
+    local_image = "cribl/cribl:4.14.0"
+
+    def test_deploy_validation_and_conflicts(self):
+        for payload in [{"version": "4.14.0", "features": ["unknown"]}, {"version": "4.14.0", "features": "edge"}, {"version": "9.0.1", "features": ["stack"]}, {"version": "4.14.0 && id", "features": []}]:
+            with self.assertRaises(ValueError):
+                self.dashboard.deploy(payload)
+        with self.assertRaisesRegex(ValueError, "distributed Stream"):
+            self.dashboard.deploy({"version": "4.14.0", "setup": "minimal", "features": ["edge"]})
+        self.existing(version="4.12.0", features=("stack",))
+        with self.assertRaisesRegex(ValueError, "different"):
+            self.dashboard.deploy({"version": "4.14.0", "features": ["edge"]})
+        self.dashboard.job = {"status": "running"}
+        with self.assertRaisesRegex(ValueError, "already running"):
+            self.dashboard.deploy({"version": "4.12.0", "features": ["stack"]})
+
+    def test_scenario_types_keep_their_guides_and_use_base_preset_ports_and_components(self):
+        self.existing()
+        for identifier, scenario in self.ui.SCENARIOS.items():
+            with self.subTest(scenario=identifier):
+                setup = self.ui.selected_setup(identifier)
+                self.assertEqual(setup["scenario"], scenario)
+                self.assertTrue(scenario["steps"])
+                self.assertTrue(scenario["success"])
+                features = self.ui.selected_features([], identifier)
+                self.assertEqual(self.ui.deployment_ports(1000, identifier, features),
+                                 self.ui.deployment_ports(1000, scenario["preset"], features))
+                self.assertEqual(self.ui.compatible("4.19.2", ["stack", "edge"], identifier),
+                                 scenario["preset"] in {"cluster", "scaled", "hybrid"})
+                (self.dashboard.workdir / "SETUP").write_text(identifier + "\n")
+                self.assertEqual(self.dashboard.deployment()["setup"], identifier)
+        for identifier in ("worker-recovery", "leader-outage"):
+            self.assertIn("datagen", self.ui.selected_features([], identifier))
+
+    def test_presets_validate_input_versions_and_keep_existing_topology(self):
+        with patch.object(self.dashboard, "start_job") as job:
+            for setup in [None, True, [], {}, "", "unknown", "minimal;id"]:
+                with self.subTest(setup=setup), self.assertRaisesRegex(ValueError, "supported deployment setup"):
+                    self.dashboard.deploy({"version": "4.14.0", "setup": setup, "features": []})
+            for setup in self.ui.SETUPS:
+                with self.subTest(setup=setup["id"]), self.assertRaisesRegex(ValueError, "not compatible"):
+                    self.dashboard.deploy({"version": "3.0.0", "setup": setup["id"], "features": []})
+            job.assert_not_called()
+            self.dashboard.registry.versions.assert_not_called()
+            self.existing()
+            self.assertEqual(self.dashboard.deployment()["setup"], "cluster")
+            with self.assertRaisesRegex(ValueError, "different setup"):
+                self.dashboard.deploy({"version": "4.14.0", "setup": "minimal", "features": []})
+            (self.dashboard.workdir / "SETUP").write_text("minimal\n")
+            self.assertEqual(self.dashboard.deployment()["setup"], "minimal")
+            with self.assertRaisesRegex(ValueError, "different setup"):
+                self.dashboard.deploy({"version": "4.14.0", "features": ["datagen"]})
+            self.dashboard.deploy({"version": "4.14.0", "setup": "minimal", "features": ["datagen"]})
+            self.assertEqual(job.call_args.args[0], [("datagen", ["bash", str(self.ui.ROOT / "script.sh"), "datagen", "4.14.0"])])
+
+    def test_addon_failures_continue_queue_and_remain_reported_after_success(self):
+        self.existing()
+        for outcomes in [
+            [("stack", 0), ("edge", 1), ("datagen", 0)],
+            [("edge", 1), ("datagen", 0)],
+            [("edge", 1)],
+            [("edge", 1), ("datagen", 2)],
+            [("edge", 0), ("datagen", 1)],
+            [("edge", 0), ("datagen", 0)],
+        ]:
+            with self.subTest(outcomes=outcomes):
+                self.dashboard.job = {"status": "running", "logs": []}
+                processes = []
+                failures = [feature for feature, code in outcomes if code]
+                commands = [(feature, ["bash", "script.sh", feature, "4.14.0"]) for feature, _ in outcomes]
+                for feature, code in outcomes:
+                    process = MagicMock()
+                    process.__enter__.return_value = process
+                    process.stdout = io.StringIO(f"Deploying {feature}\n")
+                    process.wait.return_value = code
+                    process.returncode = code
+                    processes.append(process)
+                with patch.object(subprocess, "Popen", side_effect=processes) as popen:
+                    self.dashboard.run_job(commands)
+                self.assertEqual([call.args[0] for call in popen.call_args_list], [command for _, command in commands])
+                self.assertEqual(self.dashboard.job["status"], "failed" if failures else "succeeded")
+                self.assertEqual(self.dashboard.job["phase"], "failed" if failures else "completed")
+                self.assertIsNotNone(self.dashboard.job["finishedAt"])
+                self.assertIsNone(self.dashboard.process)
+                incomplete = self.ui.Dashboard(self.dashboard.workdir).deployment()["incomplete"]
+                if failures:
+                    self.assertIn(f"failed components: {', '.join(failures)}.", self.dashboard.job["error"])
+                    self.assertIn(self.dashboard.job["error"], self.dashboard.job["logs"])
+                    self.assertIn(f"Setup for {', '.join(failures)} is unfinished.", incomplete)
+                    for feature, code in outcomes:
+                        if code:
+                            self.assertTrue(any(f"{feature} failed (exit {code})" in line and "Continuing" in line for line in self.dashboard.job["logs"]))
+                else:
+                    self.assertIsNone(self.dashboard.job["error"])
+                    self.assertIsNone(incomplete)
+
+    def test_shutdown_during_later_addon_preserves_prior_failures_and_stops_queue(self):
+        self.existing()
+        self.dashboard.job = {"status": "running", "logs": []}
+
+        def start(command, **kwargs):
+            self.assertEqual(self.dashboard.job["status"], "running")
+            process = MagicMock()
+            process.__enter__.return_value = process
+            process.stdout = io.StringIO("")
+            process.wait.return_value = process.returncode = 1
+            if command[2] == "datagen":
+                self.assertIn("edge, datagen", self.dashboard.deployment()["incomplete"])
+                self.dashboard.stopping.set()
+            return process
+
+        commands = [(feature, ["bash", "script.sh", feature, "4.15.0"]) for feature in ["edge", "datagen", "edge"]]
+        with patch.object(subprocess, "Popen", side_effect=start) as popen:
+            self.dashboard.run_job(commands)
+        self.assertEqual(popen.call_count, 2)
+        self.assertEqual(self.dashboard.job["status"], "failed")
+        self.assertEqual(self.dashboard.job["phase"], "interrupted")
+        self.assertIn("interrupted", self.dashboard.job["error"])
+        self.assertIn("edge, datagen", self.dashboard.deployment()["incomplete"])
+        self.assertIsNone(self.dashboard.process)
+
+    def test_linked_marker_is_reported_as_unreadable_and_replaced_privately(self):
+        self.existing()
+        target = Path(self.temp.name) / "fixture.txt"
+        target.write_text("original fixture contents")
+        marker = self.dashboard.workdir / ".dashboard-incomplete"
+        marker.symlink_to(target)
+        self.assertIn("could not be read", self.dashboard.deployment()["incomplete"])
+
+        self.dashboard.mark_incomplete("edge")
+        self.assertEqual(target.read_text(), "original fixture contents")
+        self.assertFalse(marker.is_symlink())
+        self.assertEqual(marker.stat().st_mode & 0o777, 0o600)
+        self.assertIn("Setup for edge is unfinished.", self.dashboard.deployment()["incomplete"])
+
+
+class ElasticDashboardTests(ElasticProduct, DashboardTests, unittest.TestCase):
+    preset_labels = ["Minimal lab", "Cluster lab", "Data lifecycle lab", "Ingestion lab", "Multi-cluster lab", "Dedicated-role lab"]
+    older_version = "7.15.2"
+    second_worker = "es02"
+    registry_image = "docker.elastic.co/elasticsearch/elasticsearch:9.0.0"
+    published_port = "0.0.0.0:9200->9200/tcp"
+    labels = "com.docker.compose.project=es,com.docker.compose.service=es01"
+    container_name = "es-es01-1"
+    local_image = "elasticsearch:9.0.0"
+
+    def test_deploy_validation_and_conflicts(self):
+        for payload in [{"version": "9.0.0", "features": ["unknown"]}, {"version": "9.0.0", "features": "fleet"}, {"version": "9.0.1", "features": ["stack"]}, {"version": "9.0.0 && id", "features": []}]:
+            with self.assertRaises(ValueError):
+                self.dashboard.deploy(payload)
+        self.existing(version="7.15.2", features=("stack", "apm"))
+        with self.assertRaisesRegex(ValueError, "conflict"):
+            self.dashboard.deploy({"version": "7.15.2", "features": ["fleet"]})
+        with self.assertRaisesRegex(ValueError, "different"):
+            self.dashboard.deploy({"version": "9.0.0", "features": ["fleet"]})
+        self.dashboard.job = {"status": "running"}
+        with self.assertRaisesRegex(ValueError, "already running"):
+            self.dashboard.deploy({"version": "7.15.2", "features": ["stack"]})
+
+    def test_presets_validate_input_versions_and_keep_existing_topology(self):
+        with patch.object(self.dashboard, "start_job") as job:
+            for setup in [None, True, [], {}, "", "unknown", "minimal;id"]:
+                with self.subTest(setup=setup), self.assertRaisesRegex(ValueError, "supported deployment setup"):
+                    self.dashboard.deploy({"version": "9.0.0", "setup": setup, "features": []})
+            for setup in self.ui.SETUPS:
+                if setup["id"] != "cluster":
+                    with self.subTest(setup=setup["id"]), self.assertRaisesRegex(ValueError, "not compatible"):
+                        self.dashboard.deploy({"version": "7.15.2", "setup": setup["id"], "features": []})
+            with self.assertRaisesRegex(ValueError, "not compatible"):
+                self.dashboard.deploy({"version": "7.15.2", "setup": "ingestion", "features": ["apm"]})
+            job.assert_not_called()
+            self.dashboard.registry.versions.assert_not_called()
+            self.existing()
+            self.assertEqual(self.dashboard.deployment()["setup"], "cluster")
+            with self.assertRaisesRegex(ValueError, "different setup"):
+                self.dashboard.deploy({"version": "9.0.0", "setup": "minimal", "features": []})
+            (self.dashboard.workdir / "SETUP").write_text("minimal\n")
+            self.assertEqual(self.dashboard.deployment()["setup"], "minimal")
+            with self.assertRaisesRegex(ValueError, "different setup"):
+                self.dashboard.deploy({"version": "9.0.0", "features": ["monitor"]})
+            self.dashboard.deploy({"version": "9.0.0", "setup": "minimal", "features": ["monitor"]})
+            self.assertEqual(job.call_args.args[0], [("monitor", ["bash", str(self.ui.ROOT / "script.sh"), "monitor", "9.0.0"])])
+
+    def test_addon_failures_continue_queue_and_remain_reported_after_success(self):
+        self.existing()
+        for outcomes in [
+            [("stack", 0), ("snapshot", 1), ("ldap", 0)],
+            [("snapshot", 1), ("ldap", 0)],
+            [("snapshot", 1)],
+            [("snapshot", 1), ("entsearch", 2), ("ldap", 0)],
+            [("snapshot", 1), ("entsearch", 2), ("ldap", 3)],
+            [("snapshot", 0), ("ldap", 1)],
+            [("snapshot", 0), ("ldap", 0)],
+        ]:
+            with self.subTest(outcomes=outcomes):
+                self.dashboard.job = {"status": "running", "logs": []}
+                processes = []
+                failures = [feature for feature, code in outcomes if code]
+                commands = [(feature, ["bash", "script.sh", feature, "9.0.0"]) for feature, _ in outcomes]
+                for feature, code in outcomes:
+                    process = MagicMock()
+                    process.__enter__.return_value = process
+                    process.stdout = io.StringIO(f"Deploying {feature}\n")
+                    process.wait.return_value = code
+                    process.returncode = code
+                    processes.append(process)
+                with patch.object(subprocess, "Popen", side_effect=processes) as popen:
+                    self.dashboard.run_job(commands)
+                self.assertEqual([call.args[0] for call in popen.call_args_list], [command for _, command in commands])
+                self.assertEqual(self.dashboard.job["status"], "failed" if failures else "succeeded")
+                self.assertEqual(self.dashboard.job["phase"], "failed" if failures else "completed")
+                self.assertIsNotNone(self.dashboard.job["finishedAt"])
+                self.assertIsNone(self.dashboard.process)
+                incomplete = self.ui.Dashboard(self.dashboard.workdir).deployment()["incomplete"]
+                if failures:
+                    self.assertIn(f"failed components: {', '.join(failures)}.", self.dashboard.job["error"])
+                    self.assertIn(self.dashboard.job["error"], self.dashboard.job["logs"])
+                    self.assertIn(f"Setup for {', '.join(failures)} is unfinished.", incomplete)
+                    for feature, code in outcomes:
+                        if code:
+                            self.assertTrue(any(f"{feature} failed (exit {code})" in line and "Continuing" in line for line in self.dashboard.job["logs"]))
+                else:
+                    self.assertIsNone(self.dashboard.job["error"])
+                    self.assertIsNone(incomplete)
+
+    def test_shutdown_during_later_addon_preserves_prior_failures_and_stops_queue(self):
+        self.existing()
+        self.dashboard.job = {"status": "running", "logs": []}
+
+        def start(command, **kwargs):
+            self.assertEqual(self.dashboard.job["status"], "running")
+            process = MagicMock()
+            process.__enter__.return_value = process
+            process.stdout = io.StringIO("")
+            process.wait.return_value = process.returncode = 1
+            if command[2] == "entsearch":
+                self.assertIn("snapshot, entsearch", self.dashboard.deployment()["incomplete"])
+                self.dashboard.stopping.set()
+            return process
+
+        commands = [(feature, ["bash", "script.sh", feature, "8.1.0"]) for feature in ["snapshot", "entsearch", "ldap"]]
+        with patch.object(subprocess, "Popen", side_effect=start) as popen:
+            self.dashboard.run_job(commands)
+        self.assertEqual(popen.call_count, 2)
+        self.assertEqual(self.dashboard.job["status"], "failed")
+        self.assertEqual(self.dashboard.job["phase"], "interrupted")
+        self.assertIn("interrupted", self.dashboard.job["error"])
+        self.assertIn("snapshot, entsearch", self.dashboard.deployment()["incomplete"])
+        self.assertIsNone(self.dashboard.process)
+
+
+class PasswordTests:
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        self.dashboard = ui.Dashboard(Path(self.temp.name) / "elasticstack")
+        self.dashboard = self.ui.Dashboard(Path(self.temp.name) / self.base)
         self.dashboard.workdir.mkdir()
+        self.mark_legacy_lab(self.dashboard.workdir)
         self.payload = {"workdir": str(self.dashboard.workdir)}
 
     def test_generated_passwords_come_from_env_for_all_supported_versions(self):
-        for version in ["6.8.0", "7.17.0", "8.19.0", "9.1.2"]:
+        for version in self.supported_versions:
             with self.subTest(version=version):
                 (self.dashboard.workdir / "VERSION").write_text(version)
-                (self.dashboard.workdir / ".env").write_text("OTHER_PASSWORD=unrelated\nELASTIC_PASSWORD=test=value\n")
+                self.write_env(f"OTHER_PASSWORD=unrelated\n{self.password_key}=test=value\n")
                 self.assertEqual(self.dashboard.password(self.payload), {"password": "test=value"})
                 self.assertNotIn("test=value", json.dumps(self.dashboard.config()))
                 self.assertNotIn("test=value", json.dumps(self.dashboard.deployment()))
+
+    def test_missing_ambiguous_and_unreadable_credentials_fail_without_leaking_values(self):
+        (self.dashboard.workdir / "VERSION").write_text(self.preview_version)
+        for content in [None, "OTHER_PASSWORD=secret\n", f"{self.password_key}=\n", f"{self.password_key}=secret\n{self.password_key}=other\n"]:
+            if content is not None:
+                self.write_env(content)
+            with self.subTest(content=content), self.assertRaisesRegex(ValueError, "not available"):
+                self.dashboard.password(self.payload)
+        (self.dashboard.workdir / ".env").write_bytes(self.password_key.encode() + b"=secret\xff")
+        with self.assertRaisesRegex(ValueError, "Could not read.*credentials") as error:
+            self.dashboard.password(self.payload)
+        self.assertNotIn("secret", str(error.exception))
+
+    def test_stale_missing_and_symlink_targets_are_rejected(self):
+        for payload in [{}, {"workdir": "/tmp/another-lab"}, {"workdir": None}]:
+            with self.assertRaisesRegex(ValueError, "directory changed"):
+                self.dashboard.password(payload)
+        (self.dashboard.workdir / "VERSION").write_text(self.preview_version)
+        outside = Path(self.temp.name) / "other.env"
+        outside.write_text(f"{self.password_key}=outside\n")
+        (self.dashboard.workdir / ".env").symlink_to(outside)
+        with self.assertRaisesRegex(ValueError, "symbolic link"):
+            self.dashboard.password(self.payload)
+
+
+class CriblPasswordTests(CriblProduct, PasswordTests, unittest.TestCase):
+    password_key = "CRIBL_ADMIN_PASSWORD"
+    supported_versions = ["4.0.0", "4.15.0", "5.0.0"]
+
+    def write_env(self, content):
+        (self.dashboard.workdir / ".env").write_text("COMPOSE_PROJECT_NAME=cribl_test\nPORT_OFFSET=0\n" + content)
+
+    def test_foreign_product_credentials_are_never_read(self):
+        self.write_env("CRIBL_ADMIN_PASSWORD=private-value\n")
+        (self.dashboard.workdir / "PRODUCT").write_text("other-product\n")
+        with self.assertRaisesRegex(ValueError, "not a Cribl lab") as error:
+            self.dashboard.password(self.payload)
+        self.assertNotIn("private-value", str(error.exception))
+
+
+class ElasticPasswordTests(ElasticProduct, PasswordTests, unittest.TestCase):
+    password_key = "ELASTIC_PASSWORD"
+    supported_versions = ["6.8.0", "7.17.0", "8.19.0", "9.1.2"]
+
+    def write_env(self, content):
+        (self.dashboard.workdir / ".env").write_text(content)
 
     def test_legacy_notes_override_only_the_old_bootstrap_password(self):
         (self.dashboard.workdir / ".env").write_text("ELASTIC_PASSWORD=bootstrap\n")
@@ -661,53 +924,8 @@ class PasswordTests(unittest.TestCase):
         (self.dashboard.workdir / "VERSION").write_text("9.1.2")
         self.assertEqual(self.dashboard.password(self.payload), {"password": "bootstrap"})
 
-    def test_missing_ambiguous_and_unreadable_credentials_fail_without_leaking_values(self):
-        (self.dashboard.workdir / "VERSION").write_text("9.1.2")
-        for content in [None, "OTHER_PASSWORD=secret\n", "ELASTIC_PASSWORD=\n", "ELASTIC_PASSWORD=secret\nELASTIC_PASSWORD=other\n"]:
-            if content is not None:
-                (self.dashboard.workdir / ".env").write_text(content)
-            with self.subTest(content=content), self.assertRaisesRegex(ValueError, "not available"):
-                self.dashboard.password(self.payload)
-        (self.dashboard.workdir / ".env").write_bytes(b"ELASTIC_PASSWORD=secret\xff")
-        with self.assertRaisesRegex(ValueError, "Could not read.*credentials") as error:
-            self.dashboard.password(self.payload)
-        self.assertNotIn("secret", str(error.exception))
 
-    def test_stale_missing_and_symlink_targets_are_rejected(self):
-        for payload in [{}, {"workdir": "/tmp/another-lab"}, {"workdir": None}]:
-            with self.assertRaisesRegex(ValueError, "directory changed"):
-                self.dashboard.password(payload)
-        (self.dashboard.workdir / "VERSION").write_text("9.1.2")
-        outside = Path(self.temp.name) / "other.env"
-        outside.write_text("ELASTIC_PASSWORD=outside\n")
-        (self.dashboard.workdir / ".env").symlink_to(outside)
-        with self.assertRaisesRegex(ValueError, "symbolic link"):
-            self.dashboard.password(self.payload)
-
-
-class HttpTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.temp = tempfile.TemporaryDirectory()
-        cls.server = Server(0, {"elastic": ui.Dashboard(Path(cls.temp.name) / "elasticstack")})
-        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
-        cls.thread.start()
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.server.shutdown()
-        cls.server.server_close()
-        cls.thread.join()
-        cls.temp.cleanup()
-
-    def request(self, path, method="GET", body=None, headers=None):
-        connection = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=5)
-        connection.request(method, "/elastic" + path, body, headers or {})
-        response = connection.getresponse()
-        result = (response.status, response.read(), dict(response.getheaders()))
-        connection.close()
-        return result
-
+class HttpTests(DashboardHTTP):
     def test_api_host_origin_csrf_and_body_protection(self):
         status, data, headers = self.request("/api/config")
         self.assertEqual(status, 200)
@@ -721,25 +939,9 @@ class HttpTests(unittest.TestCase):
         self.assertEqual(self.request("/api/action", "POST", "{" , valid)[0], 400)
         self.assertEqual(self.request("/api/action", "POST", "[]", valid)[0], 400)
         self.assertEqual(self.request("/api/action", "POST", " " * 8193, valid)[0], 400)
-        with patch.object(self.server.dashboards["elastic"], "action", return_value={"job": {"id": "test"}}) as action:
+        with patch.object(self.server.dashboards[self.product], "action", return_value={"job": {"id": "test"}}) as action:
             self.assertEqual(self.request("/api/action", "POST", '{"action":"stop"}', valid)[0], 202)
             action.assert_called_once_with({"action": "stop"})
-
-    def test_static_allowlist(self):
-        for path in ["/../script.sh", "/server.py", "/.env", "/%2e%2e/script.sh", "/icons/../server.py", "/icons/SOURCES.txt", "/icons/unknown.svg", "/architectures/../server.py", "/architectures/unknown.svg"]:
-            self.assertEqual(self.request(path)[0], 404)
-
-    def test_each_preset_has_a_local_accessible_architecture_diagram(self):
-        for setup in ui.SETUPS:
-            with self.subTest(setup=setup["id"]):
-                path = f"/architectures/{setup['id']}.svg"
-                status, data, headers = self.request(path)
-                self.assertEqual(status, 200)
-                self.assertEqual(headers["Content-Type"], "image/svg+xml")
-                self.assertEqual(data, (ui.UI / path[1:]).read_bytes())
-                diagram = ET.fromstring(data)
-                self.assertEqual(diagram.findtext("{http://www.w3.org/2000/svg}title"), f"{setup['label']} architecture")
-                self.assertTrue(diagram.findtext("{http://www.w3.org/2000/svg}desc"))
 
     def test_workspace_pages_support_direct_navigation_and_reload(self):
         for path in ["/", "/index.html", "/ports", "/activity"]:
@@ -747,14 +949,14 @@ class HttpTests(unittest.TestCase):
                 status, page, headers = self.request(path)
                 self.assertEqual(status, 200)
                 self.assertEqual(headers["Content-Type"], "text/html; charset=utf-8")
-                self.assertEqual(page, dashboard_page("elastic"))
+                self.assertEqual(page, dashboard_page(self.product))
         self.assertEqual(self.request("/unknown-page")[0], 404)
 
     def test_password_requires_same_origin_and_csrf_and_is_never_cached(self):
         config = json.loads(self.request("/api/config")[1])
         body = json.dumps({"workdir": config["workdir"]})
         headers = {"Content-Type": "application/json", "X-CSRF-Token": config["csrfToken"]}
-        with patch.object(self.server.dashboards["elastic"], "password", return_value={"password": "test-secret"}) as password:
+        with patch.object(self.server.dashboards[self.product], "password", return_value={"password": "test-secret"}) as password:
             self.assertEqual(self.request("/api/password")[0], 404)
             self.assertEqual(self.request("/api/password", "POST", body)[0], 403)
             self.assertEqual(self.request("/api/password", "POST", body, {**headers, "Origin": "https://attacker.example"})[0], 403)
@@ -766,19 +968,11 @@ class HttpTests(unittest.TestCase):
             self.assertEqual(response_headers["Cache-Control"], "no-store")
             password.assert_called_once_with({"workdir": config["workdir"]})
 
-    def test_product_logos_are_served_locally(self):
-        for path in ui.PRODUCT_LOGOS:
-            with self.subTest(path=path):
-                status, data, headers = self.request(path)
-                self.assertEqual(status, 200)
-                self.assertEqual(data, (ui.UI / path[1:]).read_bytes())
-                self.assertEqual(headers["Content-Type"], {"gif": "image/gif", "png": "image/png", "svg": "image/svg+xml"}[path.split(".")[-1]])
-
     def test_deployment_selection_endpoint_requires_csrf_and_returns_selected_config(self):
         config = json.loads(self.request("/api/config")[1])
         headers = {"Content-Type": "application/json", "X-CSRF-Token": config["csrfToken"]}
-        payload = {"workdir": str(Path(self.temp.name) / "comparison_912"), "currentWorkdir": config["workdir"]}
-        with patch.object(self.server.dashboards["elastic"], "select", return_value={**config, "workdir": payload["workdir"]}) as select:
+        payload = {"workdir": str(Path(self.temp.name) / f"comparison_{self.preview_suffix}"), "currentWorkdir": config["workdir"]}
+        with patch.object(self.server.dashboards[self.product], "select", return_value={**config, "workdir": payload["workdir"]}) as select:
             self.assertEqual(self.request("/api/select", "POST", json.dumps(payload))[0], 403)
             select.assert_not_called()
             status, body, _ = self.request("/api/select", "POST", json.dumps(payload), headers)
@@ -790,27 +984,17 @@ class HttpTests(unittest.TestCase):
         config = json.loads(self.request("/api/config")[1])
         headers = {"Content-Type": "application/json", "X-CSRF-Token": config["csrfToken"]}
         with patch.object(self.server, "request_shutdown") as shutdown:
-            status, body, _ = self.request("/api/shutdown", "POST", json.dumps({"exitMode": config["exitMode"], "workdir": "/tmp/stale-lab_912"}), headers)
+            status, body, _ = self.request("/api/shutdown", "POST", json.dumps({"exitMode": config["exitMode"], "workdir": f"/tmp/stale-lab_{self.preview_suffix}"}), headers)
             self.assertEqual(status, 400)
             self.assertIn("directory changed", json.loads(body)["error"])
-            self.assertFalse(self.server.dashboards["elastic"].stopping.is_set())
+            self.assertFalse(self.server.dashboards[self.product].stopping.is_set())
             shutdown.assert_not_called()
-
-    def test_header_logo_is_served_as_png(self):
-        status, data, headers = self.request("/logo.png")
-        self.assertEqual(status, 200)
-        self.assertEqual(headers["Content-Type"], "image/png")
-        self.assertTrue(data.startswith(b"\x89PNG\r\n\x1a\n"))
-        status, page, headers = self.request("/")
-        self.assertEqual(status, 200)
-        self.assertIn(b'href="logo.png"', page)
-        self.assertIn(b'aria-label="Elastic deployment lab home"', page)
 
     def test_individual_action_endpoint_targets_one_container_and_rejects_stale_targets(self):
         token = json.loads(self.request("/api/config")[1])["csrfToken"]
         headers = {"Content-Type": "application/json", "X-CSRF-Token": token}
-        containers = [{"id": "a" * 12, "service": "es01", "state": "exited"}]
-        with patch.object(self.server.dashboards["elastic"], "containers", return_value=({"available": True}, containers)), patch.object(self.server.dashboards["elastic"], "start_job", return_value={"job": {"id": "individual"}}) as job:
+        containers = [{"id": "a" * 12, "service": self.worker, "state": "exited"}]
+        with patch.object(self.server.dashboards[self.product], "containers", return_value=({"available": True}, containers)), patch.object(self.server.dashboards[self.product], "start_job", return_value={"job": {"id": "individual"}}) as job:
             for action in ["start", "stop", "restart"]:
                 payload = {"action": action, "containerId": "a" * 12}
                 status, body, _ = self.request("/api/container-action", "POST", json.dumps(payload), headers)
@@ -826,7 +1010,7 @@ class HttpTests(unittest.TestCase):
     def test_individual_action_endpoint_requires_a_target_before_delegating(self):
         token = json.loads(self.request("/api/config")[1])["csrfToken"]
         headers = {"Content-Type": "application/json", "X-CSRF-Token": token}
-        with patch.object(self.server.dashboards["elastic"], "action") as action, patch.object(self.server.dashboards["elastic"], "start_job") as job:
+        with patch.object(self.server.dashboards[self.product], "action") as action, patch.object(self.server.dashboards[self.product], "start_job") as job:
             for value in ["start", "stop", "restart"]:
                 status, body, _ = self.request("/api/container-action", "POST", json.dumps({"action": value}), headers)
                 self.assertEqual(status, 400)
@@ -835,22 +1019,22 @@ class HttpTests(unittest.TestCase):
             job.assert_not_called()
 
     def test_versions_validate_setup_and_enforce_required_components(self):
-        registry = self.server.dashboards["elastic"].registry
-        with patch.object(registry, "versions", return_value={"versions": ["9.0.0"]}) as versions:
+        registry = self.server.dashboards[self.product].registry
+        with patch.object(registry, "versions", return_value={"versions": [self.installed_version]}) as versions:
             for setup in ["", "unknown", "minimal%3Bid"]:
                 self.assertEqual(self.request("/api/versions?setup=" + setup)[0], 400)
             versions.assert_not_called()
-            status, body, _ = self.request("/api/versions?setup=ingestion&features=stack&refresh=1")
+            status, body, _ = self.request(f"/api/versions?setup={self.preset}&features=stack&refresh=1")
             self.assertEqual(status, 200)
-            self.assertEqual(json.loads(body)["versions"], ["9.0.0"])
-            versions.assert_called_once_with(["stack", "fleet"], True, setup="ingestion")
+            self.assertEqual(json.loads(body)["versions"], [self.installed_version])
+            versions.assert_called_once_with(["stack", self.addon], True, setup=self.preset)
 
     def test_immediate_cleanup_requires_csrf_and_server_confirmation(self):
         token = json.loads(self.request("/api/config")[1])["csrfToken"]
         headers = {"Content-Type": "application/json", "X-CSRF-Token": token}
         payload = {"action": "delete", "confirmation": "DELETE"}
         self.assertEqual(self.request("/api/action", "POST", json.dumps(payload))[0], 403)
-        with patch.object(self.server.dashboards["elastic"], "containers", return_value=({"available": True}, [])), patch.object(self.server.dashboards["elastic"], "start_job", return_value={"job": {"id": "cleanup"}}) as job:
+        with patch.object(self.server.dashboards[self.product], "containers", return_value=({"available": True}, [])), patch.object(self.server.dashboards[self.product], "start_job", return_value={"job": {"id": "cleanup"}}) as job:
             for action in ["delete", "delete-images"]:
                 self.assertEqual(self.request("/api/action", "POST", json.dumps({"action": action}), headers)[0], 400)
             job.assert_not_called()
@@ -872,7 +1056,7 @@ class HttpTests(unittest.TestCase):
                 for stale in [{}, {"exitMode": "keep"}, {"exitMode": []}]:
                     self.assertEqual(self.request("/api/shutdown", "POST", json.dumps(stale), headers)[0], 400)
                 shutdown.assert_not_called()
-                self.assertFalse(self.server.dashboards["elastic"].stopping.is_set())
+                self.assertFalse(self.server.dashboards[self.product].stopping.is_set())
                 status, body, _ = self.request("/api/shutdown", "POST", '{"exitMode":"delete-images"}', headers)
                 self.assertEqual(status, 202)
                 self.assertEqual(json.loads(body), {"stopping": True, "exitMode": "delete-images"})
@@ -880,65 +1064,123 @@ class HttpTests(unittest.TestCase):
             self.assertEqual(self.request("/api/settings", "POST", '{"exitMode":"keep"}', headers)[0], 400)
             self.assertEqual(json.loads(self.request("/api/config")[1])["exitMode"], "delete-images")
         finally:
-            self.server.dashboards["elastic"].exit_mode = "keep"
-            self.server.dashboards["elastic"].stopping.clear()
+            self.server.dashboards[self.product].exit_mode = "keep"
+            self.server.dashboards[self.product].stopping.clear()
 
 
-class ShutdownIntegrationTests(unittest.TestCase):
+class CriblHttpTests(CriblProduct, HttpTests, unittest.TestCase):
+    preset = "hybrid"
+
+    def test_static_allowlist(self):
+        for path in ["/../script.sh", "/server.py", "/.env", "/%2e%2e/script.sh", "/icons/../server.py", "/icons/SOURCES.txt", "/icons/unknown.svg"]:
+            self.assertEqual(self.request(path)[0], 404)
+
+    def test_product_logos_are_served_locally(self):
+        for path in self.ui.PRODUCT_LOGOS:
+            with self.subTest(path=path):
+                status, data, headers = self.request(path)
+                self.assertEqual(status, 200)
+                self.assertEqual(data, (self.ui.UI / path[1:]).read_bytes())
+                self.assertEqual(headers["Content-Type"], "image/png" if path.endswith(".png") else "image/svg+xml")
+
+    def test_architecture_images_are_served_locally_for_every_setup(self):
+        for setup in self.ui.SETUPS:
+            with self.subTest(setup=setup["id"]):
+                status, data, headers = self.request(f"/architectures/{setup['id']}.png")
+                self.assertEqual(status, 200)
+                self.assertEqual(headers["Content-Type"], "image/png")
+                self.assertTrue(data.startswith(b"\x89PNG\r\n\x1a\n"))
+                self.assertEqual(data, (self.ui.ROOT.parents[1] / "docs/cribl/assets/imagegen/architectures" / f"{setup['id']}.png").read_bytes())
+
+    def test_architecture_images_keep_the_static_allowlist_and_request_protection(self):
+        for path in ["/architectures/unknown.png", "/architectures/../server.py",
+                     "/architectures/%2e%2e/server.py", "/architectures/minimal.png/../prompts.json",
+                     "/architectures/prompts.json", "/architectures/scenario-prompts.json",
+                     "/architectures/cribl-deployment-architectures.zip", "/architectures/cribl-scenario-architectures.zip"]:
+            with self.subTest(path=path):
+                self.assertEqual(self.request(path)[0], 404)
+        for headers in [{"Host": "attacker.example"}, {"Origin": "https://attacker.example"},
+                        {"Sec-Fetch-Site": "cross-site"}]:
+            with self.subTest(headers=headers):
+                self.assertEqual(self.request("/architectures/minimal.png", headers=headers)[0], 403)
+
+    def test_header_and_cribl_product_logos_are_served(self):
+        for filename in ("cribl.svg", "cribl-stream.svg", "cribl-edge.svg"):
+            with self.subTest(filename=filename):
+                status, data, headers = self.request("/icons/" + filename)
+                self.assertEqual(status, 200)
+                self.assertEqual(headers["Content-Type"], "image/svg+xml")
+                self.assertIn(b"<svg", data)
+        status, page, headers = self.request("/")
+        self.assertEqual(status, 200)
+        status, data, headers = self.request("/icons/cribl-deployment-lab.png")
+        self.assertEqual(status, 200)
+        self.assertEqual(headers["Content-Type"], "image/png")
+        self.assertTrue(data.startswith(b"\x89PNG\r\n\x1a\n"))
+        self.assertIn(b'src="icons/cribl-deployment-lab.png"', page)
+        self.assertIn(b'aria-label="Cribl deployment lab home"', page)
+
+
+class ElasticHttpTests(ElasticProduct, HttpTests, unittest.TestCase):
+    preset = "ingestion"
+
+    def test_static_allowlist(self):
+        for path in ["/../script.sh", "/server.py", "/.env", "/%2e%2e/script.sh", "/icons/../server.py", "/icons/SOURCES.txt", "/icons/unknown.svg", "/architectures/../server.py", "/architectures/unknown.svg"]:
+            self.assertEqual(self.request(path)[0], 404)
+
+    def test_each_preset_has_a_local_accessible_architecture_diagram(self):
+        for setup in self.ui.SETUPS:
+            with self.subTest(setup=setup["id"]):
+                path = f"/architectures/{setup['id']}.svg"
+                status, data, headers = self.request(path)
+                self.assertEqual(status, 200)
+                self.assertEqual(headers["Content-Type"], "image/svg+xml")
+                self.assertEqual(data, (self.ui.UI / path[1:]).read_bytes())
+                diagram = ET.fromstring(data)
+                self.assertEqual(diagram.findtext("{http://www.w3.org/2000/svg}title"), f"{setup['label']} architecture")
+                self.assertTrue(diagram.findtext("{http://www.w3.org/2000/svg}desc"))
+
+    def test_product_logos_are_served_locally(self):
+        for path in self.ui.PRODUCT_LOGOS:
+            with self.subTest(path=path):
+                status, data, headers = self.request(path)
+                self.assertEqual(status, 200)
+                self.assertEqual(data, (self.ui.UI / path[1:]).read_bytes())
+                self.assertEqual(headers["Content-Type"], {"gif": "image/gif", "png": "image/png", "svg": "image/svg+xml"}[path.split(".")[-1]])
+
+    def test_header_logo_is_served_as_png(self):
+        status, data, headers = self.request("/logo.png")
+        self.assertEqual(status, 200)
+        self.assertEqual(headers["Content-Type"], "image/png")
+        self.assertTrue(data.startswith(b"\x89PNG\r\n\x1a\n"))
+        status, page, headers = self.request("/")
+        self.assertEqual(status, 200)
+        self.assertIn(b'href="logo.png"', page)
+        self.assertIn(b'aria-label="Elastic deployment lab home"', page)
+
+
+class ShutdownIntegrationTests:
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.directory = Path(self.temp.name)
         self.calls = self.directory / "docker-calls.jsonl"
         docker = self.directory / "docker"
-        docker.write_text(f"#!{sys.executable}\n" + '''import json, os, sys, time
-args = sys.argv[1:]
-with open(os.environ["DASHBOARD_TEST_DOCKER_CALLS"], "a") as output:
-    output.write(json.dumps(args) + "\\n")
-workdir = os.environ.get("DASHBOARD_TEST_WORKDIR", os.path.join(os.environ["HOME"], "elasticstack"))
-rows = [
-    {"ID": "a" * 12, "Names": "es01_900", "State": "running", "Status": "Up 3 minutes", "Labels": "com.docker.compose.project=es,com.docker.compose.service=es01"},
-    {"ID": "b" * 12, "Names": "setup_900", "State": "exited", "Status": "Exited (0) 3 minutes ago", "Labels": "com.docker.compose.project=es,com.docker.compose.service=setup"},
-]
-if args == ["ps", "-a", "--filter", "label=com.docker.compose.project=es", "--filter", "label=com.docker.compose.project.working_dir=" + workdir, "--format", "{{json .}}"]:
-    for row in rows:
-        print(json.dumps(row))
-elif len(args) == 6 and args[:5] == ["ps", "-a", "--filter", "label=com.docker.compose.project", "--format"]:
-    for row, service in zip(rows, ["es01", "setup"]):
-        print(json.dumps({"container": row, "project": "es", "workdir": workdir, "service": service}))
-elif args == ["ps", "-aq", "--filter", "label=com.docker.compose.project=es"]:
-    print("a" * 12 + "\\n" + "b" * 12)
-elif args == ["network", "ls", "-q", "--filter", "label=com.docker.compose.project=es"]:
-    print("owned-network")
-elif args == ["volume", "ls", "-q", "--filter", "label=com.docker.compose.project=es"]:
-    print("owned-volume")
-elif args == ["stop", "--time", "10", "a" * 12]:
-    while os.path.exists(os.environ.get("DASHBOARD_TEST_STOP_GATE", "")):
-        time.sleep(0.02)
-elif args == ["inspect", "--format", "{{.Image}}", "a" * 12, "b" * 12]:
-    print("sha256:" + "c" * 64)
-    print("sha256:" + "c" * 64)
-elif args == ["inspect", "--format", '{{index .Config.Labels "com.docker.compose.project.working_dir"}}', "a" * 12, "b" * 12]:
-    print(os.environ["DASHBOARD_TEST_WORKDIR"] + "\\n" + os.environ["DASHBOARD_TEST_WORKDIR"])
-elif args == ["image", "ls", "-a", "-q", "--no-trunc"]:
-    print("sha256:" + "c" * 64)
-elif args == ["ps", "-aq", "--filter", "ancestor=sha256:" + "c" * 64]:
-    pass
-elif args not in [["stop", "--time", "30", "a" * 12, "b" * 12], ["rm", "a" * 12, "b" * 12], ["network", "rm", "owned-network"], ["volume", "rm", "owned-volume"], ["image", "rm", "sha256:" + "c" * 64]]:
-    print("Unexpected fake Docker operation: " + repr(args), file=sys.stderr)
-    sys.exit(91)
-''')
+        fake = Path(__file__).with_name("shutdown_docker.py")
+        docker.write_text(f"#!{sys.executable}\n" + fake.read_text())
         docker.chmod(0o700)
         home = self.directory / "home"
         home.mkdir()
-        self.workdir = home / "elasticstack"
+        self.workdir = home / self.base
         self.environment = dict(os.environ, HOME=str(home), PATH=str(self.directory) + os.pathsep + os.environ.get("PATH", os.defpath),
-                                DASHBOARD_TEST_DOCKER_CALLS=str(self.calls), TERM="dumb")
+                                DASHBOARD_TEST_DOCKER_CALLS=str(self.calls), TERM="dumb",
+                                DASHBOARD_TEST_PROJECT=self.compose_project, DASHBOARD_TEST_SERVICE=self.worker,
+                                DASHBOARD_TEST_VERSION=self.installed_version)
 
     def request(self, port, path, data=None, token=None):
         connection = http.client.HTTPConnection("127.0.0.1", port, timeout=1)
         try:
-            connection.request("GET" if data is None else "POST", "/elastic" + path, None if data is None else json.dumps(data),
+            connection.request("GET" if data is None else "POST", f"/{self.product}" + path, None if data is None else json.dumps(data),
                                {} if token is None else {"Content-Type": "application/json", "X-CSRF-Token": token})
             response = connection.getresponse()
             return response.status, json.loads(response.read())
@@ -948,12 +1190,11 @@ elif args not in [["stop", "--time", "30", "a" * 12, "b" * 12], ["rm", "a" * 12,
     def start_server(self):
         self.workdir.mkdir(exist_ok=True)
         self.environment["DASHBOARD_TEST_WORKDIR"] = str(self.workdir)
-        (self.workdir / "VERSION").write_text("9.0.0")
-        (self.workdir / "stack-compose.yml").write_text("services:\n  es01:\n    image: example:9.0.0\n")
+        self.prepare_stack()
         with socket.socket() as reserved:
             reserved.bind(("127.0.0.1", 0))
             port = reserved.getsockname()[1]
-        process = subprocess.Popen([sys.executable, str(ui.UI / "server.py"), "--port", str(port)], env=self.environment,
+        process = subprocess.Popen([sys.executable, str(self.ui.UI / "server.py"), "--port", str(port)], env=self.environment,
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         self.addCleanup(self.stop_process, process)
         deadline = time.monotonic() + 5
@@ -978,10 +1219,10 @@ elif args not in [["stop", "--time", "30", "a" * 12, "b" * 12], ["rm", "a" * 12,
         self.assertEqual(process.returncode, 0, output)
         self.assertNotIn("Traceback", output)
         calls = [json.loads(line) for line in self.calls.read_text().splitlines()] if self.calls.exists() else []
-        stops = [["stop", "--time", "10", "a" * 12]] if mode != "keep" else []
+        expected_stops = [["stop", "--time", "10", "a" * 12]] if mode != "keep" else []
         if mode in {"delete", "delete-images"}:
-            stops.append(["stop", "--time", "30", "a" * 12, "b" * 12])
-        self.assertEqual([call for call in calls if call[0] == "stop"], stops, output)
+            expected_stops.append(["stop", "--time", "30", "a" * 12, "b" * 12])
+        self.assertEqual([call for call in calls if call[0] == "stop"], expected_stops, output)
         removals = [call for call in calls if call[0] == "rm" or call[:2] in [["network", "rm"], ["volume", "rm"], ["image", "rm"]]]
         expected = [] if mode in {"keep", "stop"} else [["rm", "a" * 12, "b" * 12], ["network", "rm", "owned-network"], ["volume", "rm", "owned-volume"]]
         if mode == "delete-images":
@@ -1039,11 +1280,11 @@ elif args not in [["stop", "--time", "30", "a" * 12, "b" * 12], ["rm", "a" * 12,
         legacy = self.workdir
         legacy.mkdir()
         (legacy / "keep").touch()
-        sibling = self.directory / "custom lab_920"
+        sibling = self.directory / f"custom lab_{self.next_suffix}"
         sibling.mkdir()
         (sibling / "keep").touch()
-        self.workdir = self.directory / "custom lab_912"
-        catalog = ui.Catalog(legacy.parent / ".config/elastic-deployment-lab/deployments.sqlite3")
+        self.workdir = self.directory / f"custom lab_{self.preview_suffix}"
+        catalog = self.ui.Catalog(legacy.parent / f".config/{self.product}-deployment-lab/deployments.sqlite3")
         for immediate in [False, True]:
             for mode in ["delete", "delete-images"]:
                 with self.subTest(immediate=immediate, mode=mode):
@@ -1090,7 +1331,7 @@ elif args not in [["stop", "--time", "30", "a" * 12, "b" * 12], ["rm", "a" * 12,
 
     def test_occupied_port_reports_problem_without_stopping_existing_server(self):
         process, port, _ = self.start_server()
-        duplicate = subprocess.run([sys.executable, str(ui.UI / "server.py"), "--port", str(port)], env=self.environment,
+        duplicate = subprocess.run([sys.executable, str(self.ui.UI / "server.py"), "--port", str(port)], env=self.environment,
                                    capture_output=True, text=True, timeout=5)
         self.assertNotEqual(duplicate.returncode, 0)
         output = duplicate.stdout + duplicate.stderr
@@ -1099,6 +1340,25 @@ elif args not in [["stop", "--time", "30", "a" * 12, "b" * 12], ["rm", "a" * 12,
         self.assertIsNone(process.poll())
         self.assertEqual(self.request(port, "/api/config")[0], 200)
         self.assertFalse(self.calls.exists())
+
+
+class CriblShutdownIntegrationTests(CriblProduct, ShutdownIntegrationTests, unittest.TestCase):
+    compose_project = "cribl_test"
+
+    def prepare_stack(self):
+        self.mark_legacy_lab(self.workdir)
+        (self.workdir / ".env").write_text("COMPOSE_PROJECT_NAME=cribl_test\nPORT_OFFSET=0\n")
+        (self.workdir / "VERSION").write_text("4.14.0")
+        (self.workdir / "stack-compose.yml").write_text("services:\n  worker1:\n    image: cribl/cribl:4.14.0\n")
+        (self.workdir / ".deployment-images").write_text("cribl/cribl:4.14.0\n")
+
+
+class ElasticShutdownIntegrationTests(ElasticProduct, ShutdownIntegrationTests, unittest.TestCase):
+    compose_project = "es"
+
+    def prepare_stack(self):
+        (self.workdir / "VERSION").write_text("9.0.0")
+        (self.workdir / "stack-compose.yml").write_text("services:\n  es01:\n    image: example:9.0.0\n")
 
 
 if __name__ == "__main__":
