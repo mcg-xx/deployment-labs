@@ -8,11 +8,7 @@
   --primary-shadow:rgba(0,204,204,.45);
 }
 .brand {
-  display:flex;
-  align-items:center;
   gap:10px;
-  max-width:100%;
-  min-width:0;
 }
 .brand-symbol {
   display:block;

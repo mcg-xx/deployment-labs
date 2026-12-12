@@ -1,13 +1,11 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
-const path = require('node:path');
 const { test } = require('node:test');
 const vm = require('node:vm');
 
 const source = require('../dashboard_source')(__dirname);
-const html = readFileSync(path.join(__dirname, '../../deployment_labs/cribl/ui/index.html'), 'utf8');
+const html = require('../dashboard_source').html('cribl');
 
 function fixture(initialPath = '/', fetch = async () => ({ ok: true, json: async () => ({ docker: { available: true, error: null }, images: [] }) })) {
   let currentUrl = new URL(initialPath, 'http://localhost:8080');

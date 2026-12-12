@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>Cribl deployment lab · Deployment manager</title>
+  <title>{product} deployment lab · {manager}</title>
   <link rel="stylesheet" href="/dashboard.css">
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
@@ -13,11 +13,10 @@
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="topbar">
-    <a class="brand" href="./" data-navigation aria-label="Cribl deployment lab home">
-      <img class="brand-symbol" src="icons/cribl-deployment-lab.png" width="44" height="44" alt="">
-      <span class="brand-wordmark" aria-hidden="true"><span class="brand-name">Cribl</span><span class="brand-tagline">DEPLOYMENT LAB</span></span>
+    <a class="brand" href="./" data-navigation aria-label="{product} deployment lab home">
+      {brand_html}
     </a>
-    <span class="header-divider"></span><span class="workspace-name">Deployment manager</span>
+    <span class="header-divider"></span><span class="workspace-name">{manager}</span>
     <a class="switch-product" href="/"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1.5" y="1.5" width="5" height="5" rx="1"/><rect x="9.5" y="1.5" width="5" height="5" rx="1"/><rect x="1.5" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/></svg>Switch product</a>
   </header>
   <div class="shell">
@@ -27,11 +26,11 @@
       <a class="nav-item" href="ports" data-navigation title="Port assignments"><span aria-hidden="true">⇄</span> Port assignments</a>
       <a class="nav-item" href="images" data-navigation title="Docker images"><span aria-hidden="true">▤</span> Docker images</a>
       <a class="nav-item" href="activity" data-navigation title="Activity"><span aria-hidden="true">≡</span> Activity</a>
-      <div class="sidebar-bottom"><span class="sidebar-symbol" aria-hidden="true">⌘</span><strong>Your local Cribl labs</strong><p>Multiple versions.<br>Every deployment in view.</p><span class="small-tag">Stream + Edge</span></div>
+      <div class="sidebar-bottom"><span class="sidebar-symbol" aria-hidden="true">⌘</span><strong>Your local {product} labs</strong><p>Multiple versions.<br>Every deployment in view.</p><span class="small-tag">{badge}</span></div>
     </aside>
     <main id="main" tabindex="-1">
       <div class="page-heading">
-        <div class="page-title"><div class="eyebrow" id="page-eyebrow">DEPLOYMENTS / OVERVIEW</div><h1 id="page-title">Deployment overview</h1><p id="page-description">Build your environment. Follow every service.</p></div>
+        <div class="page-title"><div class="eyebrow" id="page-eyebrow">DEPLOYMENTS / OVERVIEW</div><h1 id="page-title">{overview}</h1><p id="page-description">Build your environment. Follow every service.</p></div>
         <section class="exit-controls" data-page="overview" aria-labelledby="exit-title">
           <label id="exit-title" for="exit-mode">Exit behavior</label>
           <div class="exit-option"><select id="exit-mode" aria-describedby="exit-hint" disabled>
@@ -41,7 +40,7 @@
             <option value="delete-images">Exit 4: Delete everything, including images</option>
           </select><button type="button" class="button secondary" id="exit-dashboard" disabled>Exit dashboard</button><button type="button" class="button secondary" id="refresh-status"><span aria-hidden="true">↻</span> Refresh</button></div>
           <p class="field-hint" id="exit-hint" aria-live="polite">Containers keep running and their ports stay in use. Restart the dashboard to reconnect.</p>
-          <details class="exit-details"><summary>When the dashboard exits</summary><p class="field-hint">Exit dashboard closes the shared server and applies this choice only to the selected Cribl deployment. Elastic containers keep running. Ctrl+C and terminal closure apply each product’s exit choice. Switching products or closing a tab keeps the server and deployments running.</p></details>
+          <details class="exit-details"><summary>When the dashboard exits</summary><p class="field-hint">Exit dashboard closes the shared server and applies this choice only to the selected {product} deployment. {other} containers keep running. Ctrl+C and terminal closure apply each product’s exit choice. Switching products or closing a tab keeps the server and deployments running.</p></details>
         </section>
       </div>
       <div id="notice-bar" class="notice" role="status" hidden>
@@ -57,7 +56,7 @@
         <p class="field-hint" id="deployment-target" aria-live="polite">Container controls and exit behavior apply to the selected deployment.</p>
       </section>
       <section class="summary-grid" aria-label="Deployment summary">
-        <div class="summary"><span class="summary-icon cyan" aria-hidden="true">◈</span><div><span class="metric-label">Cribl version</span><strong id="stack-version">—</strong><span class="metric-note" id="stack-caption">Checking workspace</span></div></div>
+        <div class="summary"><span class="summary-icon cyan" aria-hidden="true">◈</span><div><span class="metric-label">{version_label}</span><strong id="stack-version">—</strong><span class="metric-note" id="stack-caption">Checking workspace</span></div></div>
         <div class="summary"><span class="summary-icon green" aria-hidden="true">▤</span><div><span class="metric-label">Running containers</span><strong id="running-count">—</strong><span class="metric-note" id="running-caption">Waiting for Docker</span></div></div>
         <div class="summary"><span class="summary-icon purple" aria-hidden="true">⇄</span><div><span class="metric-label">Published ports</span><strong id="ports-count">—</strong><span class="metric-note">Host → container</span></div></div>
       </section>
@@ -66,17 +65,17 @@
           <div class="panel-heading"><div><div class="section-kicker">CONFIGURE</div><h2 id="setup-title">Deployment setup</h2><span class="badge info" id="setup-mode" aria-live="polite" hidden>NEW DEPLOYMENT</span></div><span class="step-label">01</span></div>
           <form id="deploy-form">
             <div class="field-heading"><label for="setup-variant">Deployment preset</label><button type="button" class="button secondary compact" id="preview-architecture" aria-controls="architecture-panel" aria-expanded="false" disabled>Preview</button></div>
-            <select id="setup-variant" name="setup" aria-describedby="setup-hint" required disabled><option value="cluster">Distributed Stream</option></select>
+            <select id="setup-variant" name="setup" aria-describedby="setup-hint" required disabled><option value="cluster">{cluster}</option></select>
             <p class="field-hint" id="setup-hint">Choose the architecture for your lab.</p>
-            <div class="base-component"><span class="component-icon cyan" aria-hidden="true">◈</span><div><strong id="setup-name">Distributed Stream</strong><p id="setup-components">Leader + 2 Stream Workers</p><p id="setup-description">Best for: Routing, processing and distributed data collection</p></div></div>
-            <details id="scenario-guide" class="capability-note" open hidden><summary>Scenario instructions</summary><p class="field-hint">Use synthetic data. Inspect results in Preview or Live capture; finished events go to DevNull. Keep the project-managed lab_datagen unchanged.</p><ol id="scenario-steps" class="field-hint"></ol><p id="scenario-success" class="field-hint"></p></details>
-            <div class="field-heading"><label for="version">Cribl version</label><button type="button" class="text-button" id="refresh-versions">Refresh releases</button></div>
+            <div class="base-component"><span class="component-icon cyan" aria-hidden="true">◈</span><div><strong id="setup-name">{cluster}</strong><p id="setup-components">{components}</p><p id="setup-description">Best for: {description}</p></div></div>
+            <details id="scenario-guide" class="capability-note" open hidden><summary>Scenario instructions</summary><p class="field-hint">{scenario_hint}</p><ol id="scenario-steps" class="field-hint"></ol><p id="scenario-success" class="field-hint"></p></details>
+            <div class="field-heading"><label for="version">{version_label}</label><button type="button" class="text-button" id="refresh-versions">Refresh releases</button></div>
             <select id="version" name="version" required disabled><option value="">Loading available releases…</option></select>
             <p class="field-hint" id="version-hint" aria-live="polite">Versions are checked against your selected components.</p>
             <div class="field-heading component-heading"><span id="components-label">Add components</span><span class="muted">Optional</span></div>
             <div id="components" class="component-grid" role="group" aria-labelledby="components-label"></div>
-            <p class="field-hint">Sample events are generated inside Cribl and sent to DevNull. Open the Cribl UI to configure your own sources, routes and destinations.</p>
-            <details class="capability-note"><summary>About this local lab</summary><p class="field-hint">Cribl Search and Lake require Cribl.Cloud. Stream and Edge route and process data.</p><a class="text-button" href="https://docs.cribl.io/stream/deploy-docker/" target="_blank" rel="noreferrer">Cribl deployment documentation ↗</a></details>
+            <p class="field-hint">{component_hint}</p>
+            <details class="capability-note"><summary>About this local lab</summary><p class="field-hint">{about}</p><a class="text-button" href="{docs_url}" target="_blank" rel="noreferrer">{product} deployment documentation ↗</a></details>
             <div class="deployment-detail"><div class="field-heading"><label for="workdir-base">Deployment directory (WORKDIR)</label></div><input id="workdir-base" name="workdir" type="text" autocomplete="off" spellcheck="false" aria-describedby="workdir-hint workdir-preview" required disabled><p class="field-hint" id="workdir-hint">The version suffix is added automatically.</p><p id="workdir-preview" aria-live="polite"><span id="workdir-preview-label">Will use</span><code id="workdir">Waiting for deployment settings…</code></p></div>
             <div class="deploy-footer"><p id="deploy-summary">Select a version to get started.</p><div id="deploy-error" class="notice danger" role="alert" hidden></div><button class="button primary" id="deploy-button" type="submit" disabled>Review new deployment</button></div>
           </form>
@@ -108,13 +107,13 @@
               <div class="job-description" id="monitor-job" role="status" hidden><div class="monitor-activity-actions"><a class="text-button monitor-activity-link" href="activity" data-navigation>View activity →</a><button type="button" class="text-button" id="monitor-job-close" aria-label="Dismiss activity in Monitor">×</button></div><span id="monitor-job-indicator" class="job-indicator" aria-hidden="true"></span><div><strong id="monitor-job-title"></strong><p id="monitor-job-detail"></p></div></div>
               <span class="live-status" id="live-status"><span class="dot"></span> Connecting</span>
               <label class="search-field"><span aria-hidden="true">⌕</span><input id="container-search" type="search" placeholder="Find a container…" aria-label="Filter containers by name or image"></label>
-              <div class="monitor-access"><button type="button" class="button secondary compact" id="copy-password" disabled>Copy admin password</button><a class="button primary compact" id="cribl-link" target="_blank" rel="noreferrer" title="Opens the Cribl UI in a new tab." hidden>Open Cribl ↗</a></div>
+              <div class="monitor-access"><button type="button" class="button secondary compact" id="copy-password" disabled>Copy {username} password</button><a class="button primary compact" id="{link_id}" target="_blank" rel="noreferrer" title="{link_title}" hidden>{open_label}</a></div>
             </div>
             <div id="docker-error" class="inline-error" role="status" hidden></div>
             <div class="table-scroll"><table><thead><tr><th scope="col">Container / image</th><th scope="col">Status</th><th scope="col">Ports</th></tr></thead><tbody id="container-rows"></tbody></table></div>
-            <div id="empty-state" class="empty-state"><div class="empty-icon" aria-hidden="true">▤</div><h3>Your services will appear here</h3><p>Choose your version and components,<br>then deploy your first Cribl deployment.</p><span class="empty-line"></span><small>Container status updates automatically</small></div>
+            <div id="empty-state" class="empty-state"><div class="empty-icon" aria-hidden="true">▤</div><h3>Your services will appear here</h3><p>Choose your version and components,<br>then deploy your {first_lab}</p><span class="empty-line"></span><small>Container status updates automatically</small></div>
             <div class="stack-controls">
-              <span id="stack-controls-title">Deployment controls</span>
+              <span id="stack-controls-title">{controls}</span>
               <div role="group" aria-labelledby="stack-controls-title">
                 <button type="button" class="button compact" data-action="start" disabled>Start</button>
                 <button type="button" class="button compact" data-action="restart" disabled>Restart</button>
@@ -141,11 +140,11 @@
           </section>
           <section class="panel images-panel" id="images-panel" data-page="images" aria-labelledby="images-title" hidden>
             <div class="panel-heading"><div><div class="section-kicker">LOCAL DOCKER ENGINE</div><h2 id="images-title">Downloaded images <span class="count-badge" id="image-count">—</span></h2></div><button type="button" class="button secondary" id="refresh-images"><span aria-hidden="true">↻</span> Refresh</button></div>
-            <p class="field-hint">Downloaded Cribl images used by Stream and Edge labs. Each image is shown once, with its downloaded versions alongside. Updates every three seconds while this page is open.</p>
+            <p class="field-hint">{inventory} Each image is shown once, with its downloaded versions alongside. Updates every three seconds while this page is open.</p>
             <p class="field-hint" id="images-loading" role="status" hidden>Loading downloaded images…</p>
             <div id="images-error" class="inline-error" role="status" hidden></div>
             <div class="table-scroll"><table><thead><tr><th scope="col">Image / repository</th><th scope="col">Version / tag</th><th scope="col">Image ID</th><th scope="col">Size</th></tr></thead><tbody id="image-rows"></tbody></table></div>
-            <div id="images-empty" class="empty-state" hidden><div class="empty-icon" aria-hidden="true">▤</div><h3>No downloaded Cribl lab images</h3><p>Create a deployment or pull a Cribl lab image with Docker to see it here.</p></div>
+            <div id="images-empty" class="empty-state" hidden><div class="empty-icon" aria-hidden="true">▤</div><h3>No downloaded {product} lab images</h3><p>Create a deployment or pull {pull_image} with Docker to see it here.</p></div>
           </section>
           <section class="panel activity-panel" id="activity" data-page="activity" aria-labelledby="activity-title" hidden>
             <div class="panel-heading"><div><div class="section-kicker">ACTIVITY</div><h2 id="activity-title">Deployment progress</h2></div><div class="activity-actions"><span id="job-badge" class="badge neutral">Idle</span><a id="close-activity" class="button secondary compact" href="./" data-navigation aria-label="Close Activity and return to Overview">Close ×</a></div></div>

@@ -7,7 +7,7 @@ const { test } = require('node:test');
 const vm = require('node:vm');
 
 const source = require('../dashboard_source')(__dirname);
-const html = readFileSync(path.join(__dirname, '../../deployment_labs/elastic/ui/index.html'), 'utf8');
+const html = require('../dashboard_source').html('elastic');
 
 function container(id, state = 'running', overrides = {}) {
   return {

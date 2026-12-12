@@ -17,7 +17,7 @@ import xml.etree.ElementTree as ET
 from unittest.mock import MagicMock, patch
 
 from deployment_labs.elastic.ui import server as ui
-from deployment_labs.web import Server
+from deployment_labs.web import Server, dashboard_page
 
 
 class VersionTests(unittest.TestCase):
@@ -57,13 +57,13 @@ class VersionTests(unittest.TestCase):
                 return {"9.0.0"}
             return versions
         registry = ui.Registry()
-        with patch.object(ui, "fetch_tags", side_effect=tags):
+        with patch.object(ui.Registry, "fetch_tags", side_effect=tags):
             result = registry.versions(["stack", "fleet"])
         self.assertEqual(result["versions"], ["9.0.0", "8.19.1", "7.15.2"])
         self.assertFalse(result["stale"])
         self.assertTrue(worker_daemons)
         self.assertTrue(all(worker_daemons))
-        with patch.object(ui, "fetch_tags", side_effect=OSError("offline")):
+        with patch.object(ui.Registry, "fetch_tags", side_effect=OSError("offline")):
             fallback = registry.versions(["stack", "fleet"], refresh=True)
             empty = ui.Registry().versions(["stack"])
         self.assertEqual(fallback["versions"], result["versions"])
@@ -80,7 +80,7 @@ class VersionTests(unittest.TestCase):
             repositories.append(repo)
             return {"8.19.1"} if repo == "elastic-agent/elastic-agent-complete" else versions
 
-        with patch.object(ui, "fetch_tags", side_effect=tags):
+        with patch.object(ui.Registry, "fetch_tags", side_effect=tags):
             for setup in ui.SETUPS:
                 with self.subTest(setup=setup["id"]):
                     result = ui.Registry().versions(["stack"], setup=setup["id"])
@@ -747,7 +747,7 @@ class HttpTests(unittest.TestCase):
                 status, page, headers = self.request(path)
                 self.assertEqual(status, 200)
                 self.assertEqual(headers["Content-Type"], "text/html; charset=utf-8")
-                self.assertEqual(page, (ui.UI / "index.html").read_bytes())
+                self.assertEqual(page, dashboard_page("elastic"))
         self.assertEqual(self.request("/unknown-page")[0], 404)
 
     def test_password_requires_same_origin_and_csrf_and_is_never_cached(self):

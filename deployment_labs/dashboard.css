@@ -129,6 +129,12 @@ p {
 #scenario-success {
   color:var(--success);
 }
+.brand {
+  display:flex;
+  align-items:center;
+  max-width:100%;
+  min-width:0;
+}
 .header-divider {
   height:22px;
   border-left:1px solid var(--border);

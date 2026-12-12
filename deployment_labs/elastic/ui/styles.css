@@ -9,11 +9,7 @@ source and palette are documented in docs/elastic/guide.md. */
   --primary-shadow:rgba(54,162,239,.55);
 }
 .brand {
-  display:flex;
-  align-items:center;
   width:330px;
-  max-width:100%;
-  min-width:0;
 }
 .brand-logo {
   display:block;

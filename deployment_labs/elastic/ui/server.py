@@ -4,8 +4,6 @@
 from html.parser import HTMLParser
 from pathlib import Path
 import sys
-import threading
-import time
 import urllib.parse
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -21,8 +19,38 @@ from deployment_labs.elastic.ui.deployments import Catalog
 from deployment_labs.elastic.ui.scenarios import SCENARIOS, preset_for
 from deployment_labs import dashboard
 from deployment_labs.catalog import VERSIONS
-from deployment_labs.dashboard import now, read_catalog, safe_log, version_key
+from deployment_labs.dashboard import read_catalog, version_key
+from deployment_labs.registry import ReleaseRegistry
 from deployment_labs.web import main
+
+
+PAGE = {
+    "product": "Elastic",
+    "other": "Cribl",
+    "manager": "Stack manager",
+    "overview": "Stack overview",
+    "controls": "Stack controls",
+    "version_label": "Stack version",
+    "badge": "Elasticsearch 6–9",
+    "cluster": "Cluster lab",
+    "components": "3 Elasticsearch nodes + Kibana",
+    "description": "Shards, replicas, node failures and recovery",
+    "scenario_hint": "Open Kibana → Dev Tools → Console. Run each request separately after deployment.",
+    "component_hint": "For APM on 7.16+, select Fleet, then add the APM integration in Kibana.",
+    "about": "This local Docker lab includes Elasticsearch and Kibana. Sample data adds synthetic web requests to the lab-events index. Guided scenarios include the data and settings for each exercise.",
+    "docs_url": "https://www.elastic.co/docs/deploy-manage/deploy/self-managed/install-elasticsearch-docker-basic",
+    "username": "elastic",
+    "link_id": "kibana-link",
+    "link_title": "Opens Kibana in a new Tab.",
+    "open_label": "Open Kibana ↗",
+    "first_lab": "first Elastic stack.",
+    "inventory": "Downloaded images for Elastic labs and their add-ons, including MinIO and OpenLDAP.",
+    "pull_image": "an Elastic lab image",
+    "brand_html": (
+        "<!-- The viewBox trims the approved artwork's margins without changing the logo. -->\n"
+        '      <svg class="brand-logo" viewBox="215 249 1610 262" width="1610" height="262" aria-hidden="true" focusable="false"><image href="logo.png" width="1983" height="793" /></svg>'
+    ),
+}
 
 
 FEATURES = [
@@ -170,43 +198,16 @@ def fetch_tags(repository):
     raise ValueError("Unexpected registry pagination.")
 
 
-class Registry:
-    def __init__(self):
-        self.cache = {}
-        self.lock = threading.Lock()
-
-    def versions(self, features, refresh=False, setup="cluster"):
-        features = selected_features(features, setup)
-        with self.lock:
-            required = set().union(*(image_repositories(version, features) for version in ("7.15.0", "8.1.0", "9.0.0")))
-            pending = [repo for repo in required if refresh or repo not in self.cache or time.monotonic() - self.cache[repo][1] > 900]
-            errors = []
-            if pending:
-                limit = threading.Semaphore(4)
-
-                def fetch(repo):
-                    with limit:
-                        try:
-                            self.cache[repo] = (fetch_tags(repo), time.monotonic(), now())
-                        except (OSError, ValueError, KeyError) as error:
-                            errors.append(f"{repo}: {safe_log(str(error))}")
-
-                # Registry requests must not keep Python alive after the HTTP server exits.
-                workers = [threading.Thread(target=fetch, args=(repo,), daemon=True) for repo in pending]
-                for worker in workers:
-                    worker.start()
-                for worker in workers:
-                    worker.join()
-            missing = required.difference(self.cache)
-            versions = []
-            if not missing:
-                candidates = self.cache["elasticsearch/elasticsearch"][0]
-                versions = sorted((version for version in candidates if compatible(version, features, setup)
-                                   and all(version in self.cache[repo][0] for repo in image_repositories(version, features))), key=version_key, reverse=True)
-            result = {"versions": versions, "source": "docker.elastic.co", "updatedAt": min((self.cache[repo][2] for repo in required if repo in self.cache), default=None), "stale": bool(errors)}
-            if errors:
-                result["error"] = "Could not refresh the Elastic registry. " + ("Showing cached versions. " if not missing else "No complete version catalog is available. ") + "; ".join(errors)
-            return result
+class Registry(ReleaseRegistry):
+    source = "docker.elastic.co"
+    registry_name = "Elastic registry"
+    primary_image = "elasticsearch/elasticsearch"
+    # The agent repository and required images change between release families.
+    release_tracks = ("7.15.0", "8.1.0", "9.0.0")
+    selected_features = staticmethod(selected_features)
+    compatible = staticmethod(compatible)
+    image_repositories = staticmethod(image_repositories)
+    fetch_tags = staticmethod(fetch_tags)
 
 
 class Dashboard(dashboard.Dashboard):
@@ -223,7 +224,7 @@ class Dashboard(dashboard.Dashboard):
     requirements = ["Docker running with Compose installed", "jq, curl and openssl",
                     "Linux / WSL 2 vm.max_map_count >= 1048576 (or macOS)"]
     repositories = {"docker.elastic.co/" + repository
-                    for version in ("7.15.0", "8.1.0", "9.0.0")
+                    for version in Registry.release_tracks
                     for repository in image_repositories(version, FEATURE_IDS)} | {
                         "cgr.dev/chainguard/minio", "cgr.dev/chainguard/minio-client",
                         "minio/minio", "minio/mc", "osixia/openldap",

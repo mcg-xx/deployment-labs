@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from deployment_labs.cribl.ui import server as ui
-from deployment_labs.web import Server
+from deployment_labs.web import Server, dashboard_page
 
 
 class ImageTests(unittest.TestCase):
@@ -125,7 +125,7 @@ class ImageHttpTests(unittest.TestCase):
     def test_images_page_supports_direct_navigation_and_reload(self):
         status, body, headers = self.request("/images")
         self.assertEqual(status, 200)
-        self.assertEqual(body, (ui.UI / "index.html").read_bytes())
+        self.assertEqual(body, dashboard_page("cribl"))
         self.assertEqual(headers["Content-Type"], "text/html; charset=utf-8")
 
 

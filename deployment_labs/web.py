@@ -3,6 +3,7 @@
 import argparse
 from contextlib import closing, ExitStack
 import errno
+from html import escape
 import http.server
 from importlib import import_module
 import json
@@ -29,6 +30,15 @@ def product_module(name):
     if name not in BASE_PORTS:
         raise ValueError("Choose Cribl or Elastic.")
     return import_module(f".{name}.ui.server", __package__)
+
+
+def dashboard_page(product):
+    """Render the common page without opening a deployment or contacting Docker."""
+    page = product_module(product).PAGE
+    fields = {key: escape(value) for key, value in page.items()}
+    # Only the bundled logo is markup. All other fields are plain text.
+    fields["brand_html"] = page["brand_html"]
+    return (UI / "dashboard.html").read_text(encoding="utf-8").format_map(fields).encode()
 
 
 def check_dashboard_port(port):
@@ -103,7 +113,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             module = product_module(product)
             path = "/" + route
             if path in PAGES:
-                self.serve_file(module.UI / "index.html")
+                self.respond(200, dashboard_page(product), TYPES[".html"])
             elif path in {"/app.js", "/styles.css"} or path in module.PRODUCT_LOGOS:
                 self.serve_file(module.UI / route)
             elif path in module.ARCHITECTURE_IMAGES:

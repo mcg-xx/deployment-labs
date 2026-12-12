@@ -5,8 +5,6 @@ import json
 from pathlib import Path
 import re
 import sys
-import threading
-import time
 import urllib.parse
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -19,8 +17,38 @@ from deployment_labs.cribl.ui.deployments import Catalog
 from deployment_labs.cribl.ui.scenarios import SCENARIOS
 from deployment_labs import dashboard
 from deployment_labs.catalog import VERSIONS
-from deployment_labs.dashboard import now, read_catalog, safe_log, version_key
+from deployment_labs.dashboard import read_catalog, version_key
+from deployment_labs.registry import ReleaseRegistry
 from deployment_labs.web import main
+
+
+PAGE = {
+    "product": "Cribl",
+    "other": "Elastic",
+    "manager": "Deployment manager",
+    "overview": "Deployment overview",
+    "controls": "Deployment controls",
+    "version_label": "Cribl version",
+    "badge": "Stream + Edge",
+    "cluster": "Distributed Stream",
+    "components": "Leader + 2 Stream Workers",
+    "description": "Routing, processing and distributed data collection",
+    "scenario_hint": "Use synthetic data. Inspect results in Preview or Live capture; finished events go to DevNull. Keep the project-managed lab_datagen unchanged.",
+    "component_hint": "Sample events are generated inside Cribl and sent to DevNull. Open the Cribl UI to configure your own sources, routes and destinations.",
+    "about": "Cribl Search and Lake require Cribl.Cloud. Stream and Edge route and process data.",
+    "docs_url": "https://docs.cribl.io/stream/deploy-docker/",
+    "username": "admin",
+    "link_id": "cribl-link",
+    "link_title": "Opens the Cribl UI in a new tab.",
+    "open_label": "Open Cribl ↗",
+    "first_lab": "first Cribl deployment.",
+    "inventory": "Downloaded Cribl images used by Stream and Edge labs.",
+    "pull_image": "a Cribl lab image",
+    "brand_html": (
+        '<img class="brand-symbol" src="icons/cribl-deployment-lab.png" width="44" height="44" alt="">\n'
+        '      <span class="brand-wordmark" aria-hidden="true"><span class="brand-name">Cribl</span><span class="brand-tagline">DEPLOYMENT LAB</span></span>'
+    ),
+}
 
 
 FEATURES = [
@@ -138,43 +166,15 @@ def fetch_tags(repository):
     raise ValueError("Unexpected registry pagination.")
 
 
-class Registry:
-    def __init__(self):
-        self.cache = {}
-        self.lock = threading.Lock()
-
-    def versions(self, features, refresh=False, setup="cluster"):
-        features = selected_features(features, setup)
-        with self.lock:
-            required = image_repositories("4.0.0", features)
-            pending = [repo for repo in required if refresh or repo not in self.cache or time.monotonic() - self.cache[repo][1] > 900]
-            errors = []
-            if pending:
-                limit = threading.Semaphore(4)
-
-                def fetch(repo):
-                    with limit:
-                        try:
-                            self.cache[repo] = (fetch_tags(repo), time.monotonic(), now())
-                        except (OSError, ValueError, KeyError) as error:
-                            errors.append(f"{repo}: {safe_log(str(error))}")
-
-                # Registry requests must not keep Python alive after the HTTP server exits.
-                workers = [threading.Thread(target=fetch, args=(repo,), daemon=True) for repo in pending]
-                for worker in workers:
-                    worker.start()
-                for worker in workers:
-                    worker.join()
-            missing = required.difference(self.cache)
-            versions = []
-            if not missing:
-                candidates = self.cache["cribl/cribl"][0]
-                versions = sorted((version for version in candidates if compatible(version, features, setup)
-                                   and all(version in self.cache[repo][0] for repo in image_repositories(version, features))), key=version_key, reverse=True)
-            result = {"versions": versions, "source": "Docker Hub · cribl/cribl", "updatedAt": min((self.cache[repo][2] for repo in required if repo in self.cache), default=None), "stale": bool(errors)}
-            if errors:
-                result["error"] = "Could not refresh the Cribl image registry. " + ("Showing cached versions. " if not missing else "No complete version catalog is available. ") + "; ".join(errors)
-            return result
+class Registry(ReleaseRegistry):
+    source = "Docker Hub · cribl/cribl"
+    registry_name = "Cribl image registry"
+    primary_image = "cribl/cribl"
+    release_tracks = ("4.0.0",)
+    selected_features = staticmethod(selected_features)
+    compatible = staticmethod(compatible)
+    image_repositories = staticmethod(image_repositories)
+    fetch_tags = staticmethod(fetch_tags)
 
 
 class Dashboard(dashboard.Dashboard):
