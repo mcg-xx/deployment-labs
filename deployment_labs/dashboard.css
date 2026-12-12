@@ -83,7 +83,8 @@ p {
 }
 .topbar {
   height:64px;
-  display:flex;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
   align-items:center;
   padding:0 28px;
   border-bottom:1px solid var(--border);
@@ -133,6 +134,7 @@ p {
   display:flex;
   align-items:center;
   width:330px;
+  max-width:100%;
   min-width:0;
   container-type:inline-size;
   gap:1.5%;
@@ -153,12 +155,10 @@ p {
   color:#fafafa;
 }
 .switch-product {
-  margin-left:auto;
   display:inline-flex;
   align-items:center;
-  flex-shrink:0;
   gap:8px;
-  padding:8px 12px;
+  padding:6px 12px;
   border:1px solid var(--border);
   border-radius:6px;
   color:var(--text);
@@ -1310,6 +1310,15 @@ dialog input {
     font-size:28px;
   }
 }
+@media(max-width:640px) {
+  .topbar {
+    height:auto;
+    grid-template-columns:minmax(0,1fr);
+    justify-items:center;
+    gap:4px;
+    padding:6px 12px 10px;
+  }
+}
 @media(max-width:480px) {
   .shell {
     flex-direction:column;
@@ -1331,13 +1340,8 @@ dialog input {
     padding:8px 3px;
     font-size:11px;
   }
-  .topbar {
-    height:58px;
-    gap:10px;
-    padding-inline:12px;
-  }
   .switch-product {
-    padding:7px 8px;
+    padding:5px 8px;
     font-size:12px;
   }
   main {
