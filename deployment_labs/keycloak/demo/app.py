@@ -1,4 +1,4 @@
-"""Loopback training clients and a read-only reports API. Run inside the lab network."""
+"""Browser and service clients for the local Keycloak training realm."""
 
 import base64
 import hashlib
@@ -7,8 +7,8 @@ import os
 import secrets
 import threading
 import time
-from urllib.parse import urlencode, urlsplit
 from urllib.error import HTTPError
+from urllib.parse import urlencode, urlsplit
 from urllib.request import Request
 
 from flask import Flask, abort, redirect, render_template, request, session
@@ -16,7 +16,6 @@ import jwt
 from lxml import etree
 from onelogin.saml2.auth import OneLogin_Saml2_Auth
 from onelogin.saml2.idp_metadata_parser import OneLogin_Saml2_IdPMetadataParser
-
 
 from provider import (CLIENTS, ISSUER, OIDC, ROLES, access_claims, check_permission, fingerprint,
                       http, keycloak, keys, verify)
@@ -33,6 +32,8 @@ app.config.update(
 
 def log(client, event, **fields):
     # No headers, codes, grant material, session IDs or raw protocol messages.
+    if fields.get("subject") not in ("alice", "bob", "lab-service"):
+        fields.pop("subject", None)
     print(json.dumps({"client": client, "event": event, **fields}), flush=True)
 
 
@@ -195,9 +196,12 @@ def callback(client):
 
 @app.get("/logout")
 def logout():
+    client = session.get("result", {}).get("client")
     session.clear()
     # With no saved ID token, Keycloak will ask the user to confirm this sign-out.
-    return redirect(ISSUER + OIDC + "/logout?" + urlencode({"client_id": "lab-oidc", "post_logout_redirect_uri": ORIGIN + "/"}))
+    return redirect(ISSUER + OIDC + "/logout?" + urlencode({
+        "client_id": client if client in CLIENTS else "lab-oidc", "post_logout_redirect_uri": ORIGIN + "/",
+    }))
 
 
 @app.get("/oauth2")

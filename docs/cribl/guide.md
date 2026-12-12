@@ -77,7 +77,7 @@ Each deployment has its own Docker network, persistent volumes, Compose project,
 
 With an empty catalog and no default directory or explicit selection, the dashboard checks both running and stopped Docker containers for an existing Cribl lab. It verifies the Compose project and working directory against the lab files. If several labs match, set `CRIBL_WORKDIR` to the intended directory before starting the shared server.
 
-Both product launchers check saved Cribl and Elastic reservations, Docker port mappings, and host TCP listeners. Base host ports are below. An available offset is added for each lab, including optional component reservations. Always use the dashboard's actual assignments rather than assuming offset zero.
+All product launchers check saved Cribl, Elastic and Keycloak reservations, Docker port mappings, and host TCP listeners. Base host ports are below. An available offset is added for each lab, including optional component reservations. Always use the dashboard's actual assignments rather than assuming offset zero.
 
 | Purpose | Base host port | Container port |
 | --- | --- | --- |
@@ -102,7 +102,7 @@ Stopped labs retain their reservations. Other programs can still occupy these po
 
 Cleanup identifies images by the immutable IDs used by the lab’s containers. If an older lab has only a saved tag and its containers are already gone, cleanup leaves the image installed.
 
-The **Exit behavior** menu offers keep running (default), stop and keep data, delete and keep images, or delete including unused images. Choosing a destructive exit mode requires confirmation and arms cleanup for normal server termination. Closing the browser alone does not stop Python. Force-killing the server cannot run graceful cleanup. **Exit dashboard** closes the shared server and applies this mode only to the selected Cribl deployment. Elastic containers keep their current state. Ctrl+C and terminal closure apply each loaded product’s exit mode. Switching products leaves the choices intact. Selecting a different deployment or restarting resets the choice to keep running.
+The **Exit behavior** menu offers keep running (default), stop and keep data, delete and keep images, or delete including unused images. Choosing a destructive exit mode requires confirmation and arms cleanup for normal server termination. Closing the browser alone does not stop Python. Force-killing the server cannot run graceful cleanup. **Exit dashboard** closes the shared server and applies this mode only to the selected Cribl deployment. Elastic and Keycloak containers keep their current state. Ctrl+C and terminal closure apply each loaded product’s exit mode. Switching products leaves the choices intact. Selecting a different deployment or restarting resets the choice to keep running.
 
 ## Command line
 

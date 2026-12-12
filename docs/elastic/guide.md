@@ -178,9 +178,9 @@ bash script.sh datagen 9.4.0
 
 New labs reserve an available offset for their published ports and save it as `PORT_OFFSET` in `$WORKDIR/.env`. The first lab can use the usual ports if they are free; later labs use other offsets. Reservations cover the base stack and optional components, so adding Fleet or snapshots later does not take another lab’s ports. Stopped labs keep their reservations until explicitly cleaned up. **Port assignments** lets you browse each lab’s saved host-to-container mappings even while stopped or Docker is unavailable; the container table shows actual published mappings. The ports dropdown also works during an active job. If the dashboard connection is lost, the open page can still browse its last loaded assignments, labeled as a disconnected view; reload requires the dashboard server. These saved reservations are not a live availability check. **Open Kibana** uses the selected lab’s published port. Host-side setup calls use those same saved ports, while container-to-container addresses retain their standard ports on isolated networks.
 
-Before creating a deployment, the review checks saved reservations in both the Elastic and Cribl catalogs, configured port forwarding for running and stopped Docker containers, and ports in use on the host. Creation checks the exact reviewed ports again and saves the reservation before launching setup. If those ports have become unavailable, creation stops and asks for a fresh review instead of silently changing the mappings. The CLI uses the same allocator and conflict checks without the dashboard review step.
+Before creating a deployment, the review checks saved reservations in the Elastic, Cribl and Keycloak catalogs, configured port forwarding for running and stopped Docker containers, and ports in use on the host. Creation checks the exact reviewed ports again and saves the reservation before launching setup. If those ports have become unavailable, creation stops and asks for a fresh review instead of silently changing the mappings. The CLI uses the same allocator and conflict checks without the dashboard review step.
 
-Both launchers lock the [two local SQLite catalogs](../../README.md#how-reservations-work) in the same order during allocation. The catalog stores paths, project identity, offset, selection, and initialization state. Configuration, credentials, and live status remain in the deployment directory and Docker. Keep both catalogs on a local filesystem.
+All launchers lock the [local SQLite catalogs](../../README.md#how-reservations-work) in the same order during allocation. The catalog stores paths, project identity, offset, selection, and initialization state. Configuration, credentials, and live status remain in the deployment directory and Docker. Keep the catalogs on a local filesystem.
 
 Deployment directories must be separate: a lab cannot contain another registered lab or the catalog itself. Cleanup checks this again before deleting anything. A failed setup can also be removed from the selector through the confirmed cleanup controls, even if no directory was created.
 
@@ -188,7 +188,7 @@ Port reservations coordinate this tool’s deployments. An unrelated application
 
 ## Exiting and reconnecting
 
-In **Exit behavior** at the top of **Stack overview**, choose what happens to the selected Elastic deployment. **Exit dashboard** closes the shared server and leaves Cribl containers in their current state. Ctrl+C and terminal closure apply each loaded product’s exit mode. Switching products leaves those settings intact.
+In **Exit behavior** at the top of **Stack overview**, choose what happens to the selected Elastic deployment. **Exit dashboard** closes the shared server and leaves Cribl and Keycloak containers in their current state. Ctrl+C and terminal closure apply each loaded product’s exit mode. Switching products leaves those settings intact.
 
 | Mode | What happens on exit |
 | --- | --- |

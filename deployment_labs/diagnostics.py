@@ -1,4 +1,4 @@
-"""Host-specific Docker troubleshooting for both local labs."""
+"""Host-specific Docker troubleshooting for local labs."""
 
 import os
 import platform

@@ -33,9 +33,9 @@ def deployment_path(product, version=None):
     return path
 
 
-def run(command, *, cwd=None, timeout=60, capture=True):
+def run(command, *, cwd=None, timeout=60, capture=True, env=None):
     try:
-        result = subprocess.run(command, cwd=cwd, text=True, capture_output=capture, timeout=timeout, check=False)
+        result = subprocess.run(command, cwd=cwd, text=True, capture_output=capture, timeout=timeout, check=False, env=env)
     except (OSError, subprocess.TimeoutExpired) as error:
         raise RuntimeError(docker_diagnostic(f"Could not run {' '.join(command[:2])}. Check that Docker is installed and running.")) from error
     if result.returncode:

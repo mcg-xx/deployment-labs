@@ -9,11 +9,15 @@ from .dashboard import now, safe_log, version_key
 class ReleaseRegistry:
     """Product adapters supply registry names, repository rules and tag readers."""
 
+    default_setup = "cluster"
+
     def __init__(self):
         self.cache = {}
         self.lock = threading.Lock()
 
-    def versions(self, features, refresh=False, setup="cluster"):
+    def versions(self, features, refresh=False, setup=None):
+        if setup is None:
+            setup = self.default_setup
         features = self.selected_features(features, setup)
         required = {repo for version in self.release_tracks for repo in self.image_repositories(version, features)}
         with self.lock:

@@ -27,12 +27,12 @@ class DashboardParityTests(unittest.TestCase):
         directory = self.home / f"{product} lab {suffix}"
         directory.mkdir()
         (directory / "PRODUCT").write_text(product)
-        (directory / "VERSION").write_text("4.19.2" if product == "cribl" else "9.4.0")
+        (directory / "VERSION").write_text({"cribl": "4.19.2", "elastic": "9.4.0", "keycloak": "26.8.2"}[product])
         (directory / "stack-compose.yml").touch()
         project = f"{catalog.PROJECT_PREFIX[product]}_{suffix}"
         (directory / ".env").write_text(f"COMPOSE_PROJECT_NAME={project}\nPORT_OFFSET={offset}\n")
         return {"container": {"ID": "a" * 12, "State": "exited"}, "project": project,
-                "workdir": str(directory), "service": "stream" if product == "cribl" else "es01"}
+                "workdir": str(directory), "service": {"cribl": "stream", "elastic": "es01", "keycloak": "keycloak"}[product]}
 
     def start(self, product, *labels):
         result = subprocess.CompletedProcess([], 0, "\n".join(map(json.dumps, labels)), "")
@@ -85,7 +85,11 @@ class DashboardParityTests(unittest.TestCase):
             self.assertEqual(path.read_text(), image + "\n")
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
             path.write_text(f"cribl/cribl:4.19.2\n{image}\n")
-            self.assertEqual(read_image_receipt(path, product), {image})
+            if product == "keycloak":
+                with self.assertRaises(ValueError):
+                    read_image_receipt(path, product)
+            else:
+                self.assertEqual(read_image_receipt(path, product), {image})
             for bad in ("--all", "sha256:abcd", "tag with spaces", ""):
                 path.write_text(bad + "\n")
                 with self.assertRaises(ValueError):

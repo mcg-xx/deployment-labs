@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
 import secrets
 import shutil
@@ -44,6 +45,8 @@ def wait_ready(offset, apps, timeout=300):
                 payload = json.loads(response.read(256 * 1024))
             if isinstance(payload, dict) and payload.get("issuer") == expected:
                 return
+        except urllib.error.HTTPError as error:
+            error.close()
         except (OSError, ValueError):
             pass
         time.sleep(2)
@@ -60,8 +63,11 @@ class Deployment:
         files = ["-f", "stack-compose.yml"]
         if apps:
             files.extend(["-f", "apps-compose.yml"])
+        # Compose gives shell variables precedence over --env-file. A different
+        # lab's exported credentials must never override the generated values.
+        env = {key: value for key, value in os.environ.items() if key not in CREDENTIALS}
         run([*self.command, "-p", self.project, "--project-directory", str(self.workdir),
-             "--env-file", ".env", *files, *arguments], cwd=self.workdir, timeout=900, capture=capture)
+             "--env-file", ".env", *files, *arguments], cwd=self.workdir, timeout=900, capture=capture, env=env)
 
     def start(self, apps):
         if apps:
@@ -114,7 +120,7 @@ class Deployment:
         if setup != "minimal":
             self.start(apps=True)
         marker.unlink()
-        print(f"Keycloak is ready at http://127.0.0.1:{KEYCLOAK_PORT + self.offset}/admin/ . "
+        print(f"Open http://127.0.0.1:{KEYCLOAK_PORT + self.offset}/admin/ and sign in as admin. "
               f"Select realm {realm_name(self.offset)}. Open Workflows in the dashboard for the exercises.", flush=True)
 
     def add_apps(self, version):
@@ -122,14 +128,18 @@ class Deployment:
         identity = read_identity(self.workdir)
         if not identity or (self.workdir / "VERSION").read_text().strip() != version:
             raise ValueError("Select an existing Keycloak lab with the requested version.")
+        if (self.workdir / "SETUP").read_text().strip() not in SETUP_IDS or not (self.workdir / "stack-compose.yml").is_file():
+            raise ValueError("The saved Keycloak setup is incomplete.")
         self.catalog.check_activation(self.workdir)
         self.project, self.offset = identity
+        marker = self.workdir / ".dashboard-incomplete"
         if (self.workdir / "apps-compose.yml").is_file():
+            if marker.exists():
+                raise ValueError("Demo app setup is incomplete. Inspect the deployment and its activity log.")
             print("The demo apps are already included in this lab.", flush=True)
             return
         self.command = compose.compose_command()
         wait_ready(self.offset, apps=False, timeout=30)
-        marker = self.workdir / ".dashboard-incomplete"
         private_write(marker, "Demo app setup is unfinished. Inspect the deployment and its activity log.\n")
         self.start(apps=True)
         marker.unlink()

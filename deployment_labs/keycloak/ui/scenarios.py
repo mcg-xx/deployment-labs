@@ -6,11 +6,11 @@ WORKFLOWS = {
         "label": "OIDC",
         "description": "Distinguish an ID token from an access token.",
         "steps": [
-            "Copy a demo password and sign in to the portal. Only Keycloak receives the password.",
+            "Copy a demo password, open the portal and enter the credentials on the Keycloak page.",
             "Keycloak returns a one-time code. The portal exchanges it using the matching PKCE verifier.",
             "Compare the verified identity with the API permissions. Repeat as the other user.",
         ],
-        "success": "Both users can read reports. Only bob can publish. Look for LOGIN and CODE_TO_TOKEN before the API decisions.",
+        "success": "By default both users can read reports and only bob can publish. Look for LOGIN and CODE_TO_TOKEN before the API decisions.",
         "clients": ["lab-oidc"],
         "launch": "Sign in to portal",
     },
@@ -57,7 +57,7 @@ WORKFLOWS = {
 
 FEATURES = [
     {"id": "stack", "label": "Keycloak", "description": "Keycloak with a persistent database and an isolated training realm."},
-    {"id": "apps", "label": "Demo apps", "description": "OIDC clients, a SAML service provider and a separate reports API."},
+    {"id": "apps", "label": "Demo apps", "description": "OIDC clients, a SAML service provider, an OAuth service client and a private reports API."},
 ]
 IDENTITY = {"id": "identity", "label": "Identity lab", "components": "Keycloak + demo apps and reports API",
             "description": "All four workflows in one deployment", "minMajor": 26, "features": ["apps"]}

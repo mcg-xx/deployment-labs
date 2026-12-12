@@ -57,7 +57,7 @@ class SharedServerTests(unittest.TestCase):
         self.request("/", 403, headers={"Host": "invalid.local"})
         self.request("/chooser.css")
         home = self.request("/")
-        for name in ("cribl", "elastic"):
+        for name in catalog.BASE_PORTS:
             self.assertIn(f'href="/{name}/"'.encode(), home)
             self.assertEqual(self.request("/" + name, 308), f"/{name}/")
             page = self.request(f"/{name}/")
@@ -105,7 +105,7 @@ class SharedServerTests(unittest.TestCase):
         self.assertEqual(self.server.dashboards, {})
 
     def test_original_entry_points_use_distinct_catalogs_when_loaded_in_one_process(self):
-        for name in ("elastic", "cribl"):
+        for name in catalog.BASE_PORTS:
             spec = importlib.util.spec_from_file_location(name, product_module(name).UI / "server.py")
             module = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(module)

@@ -70,6 +70,8 @@ def keycloak_event(record, realm):
         ("auth_method", ("openid-connect", "saml")), ("auth_type", ("code",)),
         ("grant_type", ("authorization_code", "client_credentials")), ("error", ERRORS),
     ) if fields.get(key) in allowed}
+    if "reports.read" in fields.get("scope", "").split():
+        details["scope"] = "reports.read"
     return {"source": "Keycloak", "client": client, "event": event, "subject": subject(fields.get("username")),
             "stage": stage, "outcome": "Failed" if failed else "Success", "text": text,
             "session": session, "details": details}
@@ -91,7 +93,8 @@ def demo_event(record):
         if status == 401:
             text = "The API needs a valid bearer token before it can check permissions."
         else:
-            text = f"{action.capitalize()} reports requires {required}. The permission is {'present' if status == 200 else 'missing'}."
+            task = "Reading" if action == "read" else "Publishing"
+            text = f"{task} reports requires {required}. The permission is {'present' if status == 200 else 'missing'}."
     elif event in DEMO:
         stage, text = DEMO[event]
         outcome = ("Failed" if event in {"VERIFICATION_FAILED", "LOGIN_REQUIRED", "API_ERROR"}
@@ -135,4 +138,14 @@ def timeline(containers, realm):
             raise ValueError("Unable to read the selected lab’s container logs. Check Docker and refresh.") from error
         for output in (result.stdout, result.stderr):
             events.extend(parse_events(output, service, realm))
-    return sorted(events, key=lambda event: event["time"])[-300:]
+    events.sort(key=lambda event: event["time"])
+    # Sign-out uses the OIDC endpoint even after SAML sign-in. Associate it
+    # with the last observed login for that session, keeping the real client ID.
+    sessions = {}
+    for event in events:
+        if event["session"]:
+            if event["event"] == "LOGIN":
+                sessions[event["session"]] = event["workflow"]
+            elif event["event"] == "LOGOUT":
+                event["workflow"] = sessions.get(event["session"], event["workflow"])
+    return events[-300:]

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480" viewBox="0 0 640 480" role="img" aria-labelledby="title description" font-family="Inter, Segoe UI, Arial, sans-serif" text-anchor="middle">
+  <title id="title">OAuth 2.0 walkthrough</title>
+  <desc id="description">Service to Keycloak — Authenticate the client. Keycloak to Service — Read-only access token. Service to Reports API — GET without token → 401. Service to Reports API — GET with token → 200 · reports.read granted. Service to Reports API — POST with token → 403 · reports.publish missing. The service authenticates without a browser login</desc>
+  <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0l8 4-8 4z" fill="#627891"/></marker></defs>
+  <rect width="640" height="480" fill="#f8fafc"/>
+  <rect x="20" y="20" width="600" height="395" rx="18" stroke="#c7d4e0" fill="#fff" stroke-width="1.5"/>
+  <text x="320" y="53" font-size="16" font-weight="600" fill="#566b82">OAUTH 2.0 · CLIENT CREDENTIALS</text>
+  <rect x="37" y="73" width="158" height="52" rx="10" fill="#dfeeff" stroke="#9fbeee" stroke-width="1.5"/>
+  <text x="116" y="105" font-size="18" font-weight="600" fill="#1e4880">Service</text>
+  <path d="M116 126V397" stroke="#a9bbcc" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <rect x="241" y="73" width="158" height="52" rx="10" fill="#cff6f2" stroke="#73cec3" stroke-width="1.5"/>
+  <text x="320" y="105" font-size="18" font-weight="600" fill="#125450">Keycloak</text>
+  <path d="M320 126V397" stroke="#a9bbcc" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <rect x="445" y="73" width="158" height="52" rx="10" fill="#eef2f6" stroke="#c8d3df" stroke-width="1.5"/>
+  <text x="524" y="105" font-size="18" font-weight="600" fill="#344969">Reports API</text>
+  <path d="M524 126V397" stroke="#a9bbcc" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <path d="M116 174H320" stroke="#627891" stroke-width="2.2" marker-end="url(#arrow)"/>
+  <circle cx="116" cy="174" r="4" fill="#1399b4"/>
+  <rect x="113" y="147" width="210" height="21" fill="#fff"/>
+  <text x="218" y="163" font-size="14" font-weight="500" fill="#324960">Authenticate the client</text>
+  <path d="M320 225H116" stroke="#627891" stroke-width="2.2" marker-end="url(#arrow)"/>
+  <circle cx="320" cy="225" r="4" fill="#1399b4"/>
+  <rect x="113" y="198" width="210" height="21" fill="#fff"/>
+  <text x="218" y="214" font-size="14" font-weight="500" fill="#324960">Read-only access token</text>
+  <path d="M116 277H524" stroke="#627891" stroke-width="2.2" marker-end="url(#arrow)"/>
+  <circle cx="116" cy="277" r="4" fill="#1399b4"/>
+  <rect x="120" y="250" width="400" height="21" fill="#fff"/>
+  <text x="320" y="266" font-size="14" font-weight="500" fill="#324960">GET without token → 401</text>
+  <path d="M116 329H524" stroke="#627891" stroke-width="2.2" marker-end="url(#arrow)"/>
+  <circle cx="116" cy="329" r="4" fill="#1399b4"/>
+  <rect x="120" y="302" width="400" height="21" fill="#fff"/>
+  <text x="320" y="318" font-size="14" font-weight="500" fill="#324960">GET with token → 200 · reports.read granted</text>
+  <path d="M116 381H524" stroke="#627891" stroke-width="2.2" marker-end="url(#arrow)"/>
+  <circle cx="116" cy="381" r="4" fill="#1399b4"/>
+  <rect x="120" y="354" width="400" height="21" fill="#fff"/>
+  <text x="320" y="370" font-size="14" font-weight="500" fill="#324960">POST with token → 403 · reports.publish missing</text>
+  <text x="320" y="453" font-size="16" font-weight="500" fill="#344969">The service authenticates without a browser login</text>
+</svg>

@@ -1,0 +1,56 @@
+<section id="workflow-page" data-page="workflows" aria-label="Keycloak exercises" hidden>
+  <div class="workflow-target">
+    <strong id="workflow-realm">Training realm</strong>
+    <span id="workflow-deployment">Loading selected deployment…</span>
+    <a class="text-button" href="./" data-navigation>Manage deployment →</a>
+  </div>
+  <div class="flow-picker" role="group" aria-label="Choose a workflow" id="flow-picker"></div>
+  <div class="flow-layout">
+    <section class="panel flow-guide" aria-labelledby="flow-title">
+      <div class="section-kicker">GUIDED EXERCISE</div>
+      <h2 id="flow-title">Choose a workflow</h2>
+      <p id="flow-description"></p>
+      <ol id="flow-steps"></ol>
+      <div id="flow-accounts">
+        <h3>Demo users</h3>
+        <div class="demo-user"><div><strong>alice</strong><small>Read reports</small></div><button id="copy-alice" type="button" class="button secondary compact" disabled>Copy alice password</button></div>
+        <div class="demo-user"><div><strong>bob</strong><small>Read and publish</small></div><button id="copy-bob" type="button" class="button secondary compact" disabled>Copy bob password</button></div>
+        <p>Sign out in Keycloak before switching users.</p>
+      </div>
+      <p id="flow-machine" hidden>The service secret stays inside the lab. No demo user is needed.</p>
+      <p id="flow-unavailable" role="status">Checking the training realm…</p>
+      <div class="flow-actions">
+        <a class="button primary" id="flow-launch" target="_blank" rel="noreferrer" hidden>Start exercise ↗</a>
+        <a class="button secondary" id="flow-second" target="_blank" rel="noreferrer" hidden>Try App B ↗</a>
+        <a id="flow-signout" target="_blank" rel="noreferrer" hidden>Sign out ↗</a>
+      </div>
+      <p id="flow-return" hidden>Continue in the new tab. Return here to review the events.</p>
+      <details class="flow-expected" open><summary>What to look for</summary><p id="flow-success"></p></details>
+      <details class="flow-diagram">
+        <summary>Message sequence</summary>
+        <a id="sequence-link" target="_blank" rel="noreferrer"><img id="sequence-image" alt="" width="640" height="480">Open full-size diagram ↗</a>
+      </details>
+    </section>
+    <section class="panel flow-evidence" aria-labelledby="evidence-title">
+      <div class="panel-heading">
+        <div><div class="section-kicker">OBSERVED EVENTS</div><h2 id="evidence-title">Event timeline <span id="event-count" class="count-badge">0</span></h2></div>
+        <div class="activity-actions">
+          <button id="export-events" type="button" class="button secondary compact" title="Download the filtered events as newline-delimited JSON" disabled>Export NDJSON</button>
+          <button id="refresh-events" type="button" class="button secondary compact" disabled>↻ Refresh</button>
+        </div>
+      </div>
+      <div class="event-controls">
+        <label>Show<select id="event-range"><option value="latest">Latest run</option><option value="history">Recent history</option></select></label>
+        <label>Source<select id="event-source"><option value="">All sources</option><option>Keycloak</option><option>Demo app</option></select></label>
+      </div>
+      <div id="event-verdict" class="event-verdict" aria-live="polite" aria-atomic="true" hidden>
+        <div><h3>Authentication</h3><p id="authn-summary"></p></div>
+        <div><h3>Authorization</h3><p id="authz-summary"></p></div>
+      </div>
+      <p id="event-error" class="inline-error" role="alert" hidden></p>
+      <div id="events-empty" class="empty-state"><div class="empty-icon" aria-hidden="true">⇥</div><h3 id="no-events">Waiting for the first sign-in</h3><p id="event-help">Run this exercise to see real events here.</p></div>
+      <ol id="event-list" aria-label="Events in chronological order"></ol>
+      <div id="event-note"><p id="event-updated"></p><p>Keycloak records sign-ins and grants. The demo app logs verification and access decisions. Expand an event to inspect selected fields.</p></div>
+    </section>
+  </div>
+</section>

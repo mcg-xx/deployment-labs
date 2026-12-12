@@ -484,15 +484,19 @@ class Dashboard:
             return {"version": version, "setup": setup, "workdir": str(workdir), "workdirBase": str(base),
                     "currentWorkdir": str(self.workdir), "portOffset": offset, "ports": self.deployment_ports(offset, setup, features)}
 
+    def deployment_commands(self, version, setup, pending):
+        preset = [setup] if setup != self.default_setup else []
+        return [(feature, ["bash", str(self.root / "script.sh"), feature, version,
+                           *(preset if feature == "stack" else [])]) for feature in pending]
+
     def deploy(self, data):
         with self.operation_lock:
             version, setup, features, base, workdir, deployment = self.deployment_target(data)
-            catalog = self.registry.versions(features, **({"setup": setup} if setup != "cluster" else {}))
+            catalog = self.registry.versions(features, **({"setup": setup} if setup != self.default_setup else {}))
             if version not in catalog["versions"]:
                 raise ValueError("The selected version is not available for every component. Refresh versions and try again.")
-            commands = [(feature, ["bash", str(self.root / "script.sh"), feature, version]) for feature in features if feature not in deployment["features"]]
-            if setup != "cluster":
-                commands = [(feature, command + ([setup] if feature == "stack" else [])) for feature, command in commands]
+            pending = [feature for feature in features if feature not in deployment["features"]]
+            commands = self.deployment_commands(version, setup, pending)
             if not commands:
                 raise ValueError("Every selected component is already configured.")
             if self.workdir.exists() and self.workdir != workdir:

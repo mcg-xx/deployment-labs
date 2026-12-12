@@ -85,8 +85,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.end_headers()
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            # A tab can close or navigate away during a status or event poll.
+            self.close_connection = True
 
     def trusted_request(self):
         port = self.server.server_address[1]
@@ -139,7 +143,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     query = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
                     setup = query.get("setup", [dashboard.default_setup])[0]
                     features = module.selected_features(query.get("features", ["stack"])[0].split(","), setup)
-                    result = dashboard.registry.versions(features, query.get("refresh") == ["1"], **({"setup": setup} if setup != "cluster" else {}))
+                    result = dashboard.registry.versions(features, query.get("refresh") == ["1"], **({"setup": setup} if setup != dashboard.default_setup else {}))
                 self.respond(200, result)
             else:
                 self.not_found()

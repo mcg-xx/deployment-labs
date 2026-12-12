@@ -1,4 +1,4 @@
-"""Build the local training realm and the two isolated Compose services."""
+"""Build the local training realm, demo clients and private reports service."""
 
 from deployment_labs.catalog import VERSIONS
 from .deployments import BASE_PORTS

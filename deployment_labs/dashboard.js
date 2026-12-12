@@ -363,7 +363,7 @@ async function loadVersions(refresh = false) {
   updateControls();
   try {
     const setup = selectedSetup().id;
-    const catalog = await api(`api/versions?features=${selectedFeatures().join(',')}${setup === 'cluster' ? '' : `&setup=${setup}`}${refresh ? '&refresh=1' : ''}`);
+    const catalog = await api(`api/versions?features=${selectedFeatures().join(',')}${setup === lab.defaultSetup.id ? '' : `&setup=${setup}`}${refresh ? '&refresh=1' : ''}`);
     if (request !== catalogRequest) return;
     state.catalog = catalog;
     const select = $('#version');
@@ -730,6 +730,7 @@ async function readStatus() {
     renderContainers();
     renderJob();
     updateControls();
+    lab.onRefresh?.();
     if ((changed && wasInitialized || previouslyBusy && !state.wasJobRunning) && !busy() && !state.previewing && !pendingDeployment) loadVersions();
   } catch (error) {
     state.connected = false;

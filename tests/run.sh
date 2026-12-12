@@ -7,7 +7,7 @@ cd "$root"
 test_home=$(mktemp -d)
 trap 'rm -rf -- "$test_home"' EXIT
 export HOME=$test_home
-unset WORKDIR CRIBL_WORKDIR ELASTIC_WORKDIR
+unset WORKDIR CRIBL_WORKDIR ELASTIC_WORKDIR KEYCLOAK_WORKDIR
 
 echo 'Running Python tests'
 python3 -m unittest discover -s tests -t .
