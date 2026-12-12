@@ -1,8 +1,17 @@
+# Python environments, bytecode and test caches
 __pycache__/
 *.py[cod]
 .venv/
 .pytest_cache/
 .ruff_cache/
+
+# Per-user tools and credentials
 .agents/
 .aws/
 .codex/
+.env
+.env.local
+
+# Local deployment catalogs
+*.sqlite3
+*.sqlite3-*

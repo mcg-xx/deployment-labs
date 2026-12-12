@@ -1,6 +1,6 @@
 # Deployment Labs
 
-Run Cribl and Elastic labs from one local web server. The server uses the Python standard library. Keep `deployment_labs/`, `cribl-lab/`, and `elastic-lab/` together in this directory.
+Run Cribl and Elastic labs from one local web server. The server uses the Python standard library. Clone or copy this repository once for both products.
 
 ## Start
 
@@ -14,16 +14,27 @@ Open **[http://127.0.0.1:8765/](http://127.0.0.1:8765/)** and choose **Cribl** o
 
 | Dashboard | Direct link | Deployment guide |
 | --- | --- | --- |
-| Cribl Stream and Edge | [Open Cribl](http://127.0.0.1:8765/cribl/) | [Cribl prerequisites, scenarios, and CLI](cribl-lab/README.md) |
-| Elasticsearch and Kibana | [Open Elastic](http://127.0.0.1:8765/elastic/) | [Elastic prerequisites, scenarios, and CLI](elastic-lab/README.md) |
+| Cribl Stream and Edge | [Open Cribl](http://127.0.0.1:8765/cribl/) | [Cribl prerequisites, scenarios, and CLI](docs/cribl/guide.md) |
+| Elasticsearch and Kibana | [Open Elastic](http://127.0.0.1:8765/elastic/) | [Elastic prerequisites, scenarios, and CLI](docs/elastic/guide.md) |
 
 Use `python3 server.py --port 8766` to choose another port for the whole UI. The server binds to loopback and refuses a port already occupied or reserved by a saved deployment. Either original `ui/server.py` command now starts this same chooser. Start it only once.
 
 To deploy, run Docker with Compose V2, Bash, and the prerequisites in the relevant guide. Elastic also uses `jq`, `curl`, and OpenSSL. The release pickers and image downloads need internet access. Opening the chooser does not create containers or fetch release catalogs.
 
+## Repository layout
+
+The [shared application](deployment_labs/) contains the server, dashboard and port allocator. The [Cribl](deployment_labs/cribl/) and [Elastic](deployment_labs/elastic/) packages contain each product’s deployment script, presets, scenarios and artwork. The original `cribl-lab/` and `elastic-lab/` paths are relative symlinks for existing commands. The server also works on checkouts with symlinks disabled.
+
+For command-line deployments, use the product script from the repository root. Each example creates a separate lab.
+
+```sh
+bash deployment_labs/cribl/script.sh stack 4.19.2 minimal
+bash deployment_labs/elastic/script.sh stack 9.1.2 minimal
+```
+
 ## Using either dashboard
 
-Each lab has six architecture presets, eight guided scenarios and an optional **Sample data** component. The [Cribl exercises](cribl-lab/docs/scenarios.md) use Stream and Edge. The [Elastic exercises](elastic-lab/docs/scenarios.md) use Elasticsearch and Kibana. Choose a scenario to see its steps and expected result in **Overview**.
+Each lab has six architecture presets, eight guided scenarios and an optional **Sample data** component. The [Cribl exercises](docs/cribl/scenarios.md) use Stream and Edge. The [Elastic exercises](docs/elastic/scenarios.md) use Elasticsearch and Kibana. Choose a scenario to see its steps and expected result in **Overview**.
 
 - Use **Preview** to inspect a vector diagram. Zoom from 50% to 300%, scroll to explore, or choose **Fit** to reset. **Retry** reloads a failed diagram. **Close** or Escape returns to the preset picker.
 - Use **×** on the activity banner or in **Monitor** to dismiss that update. A new job or a change in outcome appears again. A failure opens the log once. You can collapse it and keep reading other information while status refreshes. **Close** on **Activity** returns to **Overview** without interrupting the job.
@@ -57,4 +68,4 @@ Closing a browser tab leaves the server running. **Exit dashboard** closes the s
 
 ## Tests
 
-Run `python3 -m unittest discover -s tests` for the shared HTTP, CLI, and reservation checks. Run `bash tests/run.sh` for those checks plus both products' Python, JavaScript, and shell suites. The full suite uses Node.js, Docker Compose, and the product prerequisites. It uses a temporary home directory and does not start live lab deployments.
+Run `bash tests/run.sh` from the repository root to check both products, the shared dashboard and cross-product reservations. For Python only, use `python3 -m unittest discover -s tests -t .`. The full suite uses Node.js, Docker Compose, and the product prerequisites. It uses a temporary home directory and does not start live lab deployments.

@@ -22,7 +22,7 @@ from .files import private_write
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PRODUCT_DIRS = {ROOT / f"{name}-lab" for name in BASE_PORTS}
+PRODUCT_DIRS = {ROOT / "deployment_labs" / name for name in BASE_PORTS}
 ANSI_RE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\))")
 SECRET_RE = re.compile(r"password|passwd|token|secret|credential|encryption.?key|to login|user[12]/user[12]|authorization|api.?key", re.I)
 
@@ -76,7 +76,7 @@ def selected_workdir(value):
         path = path.resolve()
     except (OSError, RuntimeError) as error:
         raise ValueError("The deployment directory could not be resolved.") from error
-    if path in {Path.home().resolve(), ROOT, *PRODUCT_DIRS, ROOT / "deployment_labs", *Path.home().resolve().parents, *ROOT.parents}:
+    if path in {Path.home().resolve(), ROOT, *PRODUCT_DIRS, ROOT / "deployment_labs", ROOT / "docs", ROOT / "tests", *Path.home().resolve().parents, *ROOT.parents}:
         raise ValueError("Choose a dedicated deployment directory, not your home, project or a parent directory.")
     if path.exists() and not path.is_dir():
         raise ValueError("The deployment directory must be a directory, not a file.")

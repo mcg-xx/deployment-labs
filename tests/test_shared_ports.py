@@ -1,7 +1,6 @@
 """Both product adapters use the same allocation rules, including from the CLI."""
 
 from concurrent.futures import ThreadPoolExecutor
-from importlib import import_module
 import os
 from pathlib import Path
 import subprocess
@@ -12,9 +11,10 @@ from unittest.mock import patch
 
 from deployment_labs import catalog
 
+from deployment_labs.cribl.ui.deployments import Catalog as Cribl
+from deployment_labs.elastic.ui.deployments import Catalog as Elastic
+
 ROOT = Path(__file__).resolve().parents[1]
-Cribl = import_module("cribl-lab.ui.deployments").Catalog
-Elastic = import_module("elastic-lab.ui.deployments").Catalog
 
 
 class SharedPortsTests(unittest.TestCase):
@@ -119,7 +119,7 @@ class SharedPortsTests(unittest.TestCase):
         env = dict(os.environ, PATH=str(self.home) + os.pathsep + os.environ["PATH"])
 
         def allocate(name):
-            helper = ROOT / f"{name}-lab/ui/deployments.py"
+            helper = ROOT / f"deployment_labs/{name}/ui/deployments.py"
             result = subprocess.run([sys.executable, str(helper), "create-config", str(self.home / name), "9.1.2"],
                                     env=env, text=True, capture_output=True, timeout=15, check=True)
             project, offset = result.stdout.split()
@@ -143,7 +143,7 @@ class SharedPortsTests(unittest.TestCase):
         docker.write_text('#!/bin/sh\ntouch "$HOME/docker-called"\nexit 1\n')
         docker.chmod(0o700)
         env = dict(os.environ, WORKDIR=str(lab), TERM="dumb", PATH=str(self.home) + os.pathsep + os.environ["PATH"])
-        result = subprocess.run(["bash", str(ROOT / "elastic-lab/script.sh"), "cleanup"],
+        result = subprocess.run(["bash", str(ROOT / "deployment_labs/elastic/script.sh"), "cleanup"],
                                 env=env, text=True, capture_output=True, timeout=5)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Elastic lab", result.stderr)
@@ -197,7 +197,7 @@ class SharedPortsTests(unittest.TestCase):
                 (target / "PRODUCT").write_text(name)
                 (target / "keep").touch()
                 env = dict(os.environ, WORKDIR=str(target), TERM="dumb", PATH=str(self.home) + os.pathsep + os.environ["PATH"])
-                result = subprocess.run(["bash", str(ROOT / f"{name}-lab/script.sh"), "cleanup", version, "--images"],
+                result = subprocess.run(["bash", str(ROOT / f"deployment_labs/{name}/script.sh"), "cleanup", version, "--images"],
                                         env=env, text=True, capture_output=True, timeout=5)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn("unused deployment reservation", result.stdout)

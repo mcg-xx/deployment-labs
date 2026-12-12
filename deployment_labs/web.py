@@ -26,10 +26,9 @@ TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
 
 
 def product_module(name):
-    # Use package-qualified imports. Both directories have a ui/deployments.py.
     if name not in BASE_PORTS:
         raise ValueError("Choose Cribl or Elastic.")
-    return import_module(f"{name}-lab.ui.server")
+    return import_module(f".{name}.ui.server", __package__)
 
 
 def check_dashboard_port(port):
