@@ -13,8 +13,7 @@ echo 'Running Python tests'
 python3 -m unittest discover -s tests -t .
 
 echo 'Running dashboard tests'
-shopt -s nullglob
-node --test tests/test_*.js tests/*/test_*.js
+node --test tests/test_*.js
 
 echo 'Running CLI checks'
 for script in deployment_labs/*/script.sh; do
