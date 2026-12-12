@@ -115,7 +115,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return
         try:
             parsed = urllib.parse.urlsplit(self.path)
-            if parsed.path in {"/", "/index.html", "/chooser.css", "/dashboard.css", "/dashboard.js"}:
+            if parsed.path in {"/", "/index.html", "/chooser.css", "/dashboard.css", "/dashboard.js",
+                               "/deployment-labs.png", "/favicon.png"}:
                 self.serve_file(UI / (parsed.path[1:] or "index.html"))
                 return
             product, slash, route = parsed.path[1:].partition("/")

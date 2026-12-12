@@ -227,9 +227,7 @@ p {
 }
 .sidebar-symbol {
   display:block;
-  font-size:26px;
-  color:var(--muted);
-  margin-bottom:14px;
+  margin-bottom:10px;
 }
 .sidebar-bottom strong {
   font-size:12px;

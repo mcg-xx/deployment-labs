@@ -57,6 +57,10 @@ class SharedServerTests(unittest.TestCase):
         self.request("/", 403, headers={"Host": "invalid.local"})
         self.request("/chooser.css")
         home = self.request("/")
+        self.assertIn(b'src="/deployment-labs.png"', home)
+        self.assertIn(b'href="/favicon.png"', home)
+        for path in ("/deployment-labs.png", "/favicon.png"):
+            self.assertTrue(self.request(path).startswith(b"\x89PNG\r\n\x1a\n"))
         for name in catalog.BASE_PORTS:
             self.assertIn(f'href="/{name}/"'.encode(), home)
             self.assertEqual(self.request("/" + name, 308), f"/{name}/")
@@ -66,6 +70,8 @@ class SharedServerTests(unittest.TestCase):
             header = page.split(b"</header>")[0]
             self.assertIn(f'<strong>{name.capitalize()}</strong> deployment lab'.encode(), header)
             self.assertNotIn(b"manager", header)
+            self.assertIn(b'src="/deployment-labs.png"', page)
+            self.assertIn(b'href="/favicon.png"', page)
             self.assertIn(b'href="/dashboard.css"', page)
             self.assertLess(page.index(b'src="app.js"'), page.index(b'src="/dashboard.js"'))
             for control in ("notice-close", "monitor-job-close", "close-activity", "log-details", "architecture-retry",

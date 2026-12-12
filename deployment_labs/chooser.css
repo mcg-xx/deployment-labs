@@ -22,11 +22,12 @@ header, .local, .copy span, .note {
 header {
   background: #1d1e24;
   border-bottom: 1px solid #343741;
-  padding: 18px clamp(18px, 4vw, 56px);
-  font-size: 18px;
+  padding: 9px clamp(18px, 4vw, 56px);
+  font-size: 20px;
   font-weight: 650;
   letter-spacing: -.5px;
 }
+.mark { flex: none; height: auto; }
 .local {
   margin-left: auto;
   color: #b6becc;
@@ -150,5 +151,6 @@ h2 { font-size: 26px; font-weight: 650; letter-spacing: -.03em; }
 }
 @media (max-width: 410px) {
   .local { font-size: 12px; gap: 6px; }
-  header { gap: 7px; padding: 15px 12px; font-size: 16px; }
+  header { gap: 7px; padding: 7px 12px; font-size: 16px; }
+  .mark { width: 32px; }
 }

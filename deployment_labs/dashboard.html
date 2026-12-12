@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>{product} deployment lab</title>
+  <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="stylesheet" href="/dashboard.css">
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
@@ -27,7 +28,12 @@
       <a class="nav-item" href="ports" data-navigation title="Port assignments"><span aria-hidden="true">⇄</span> Port assignments</a>
       <a class="nav-item" href="images" data-navigation title="Docker images"><span aria-hidden="true">▤</span> Docker images</a>
       <a class="nav-item" href="activity" data-navigation title="Activity"><span aria-hidden="true">≡</span> Activity</a>
-      <div class="sidebar-bottom"><span class="sidebar-symbol" aria-hidden="true">⌘</span><strong>Your local {product} labs</strong><p>Multiple versions.<br>Every deployment in view.</p><span class="small-tag">{badge}</span></div>
+      <div class="sidebar-bottom">
+        <img class="sidebar-symbol" src="/deployment-labs.png" width="40" height="60" alt="">
+        <strong>Your local {product} labs</strong>
+        <p>Multiple versions.<br>Every deployment in view.</p>
+        <span class="small-tag">{badge}</span>
+      </div>
     </aside>
     <main id="main" tabindex="-1">
       <div class="page-heading">

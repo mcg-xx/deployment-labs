@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="deployment_labs/deployment-labs.png" alt="A pixel-art dog overseeing three connected deployment cubes" width="250">
+</p>
+
 # Deployment Labs
 
 Run Cribl, Elastic and Keycloak labs from one local web server. The server uses the Python standard library. Clone or copy this repository once for all three products.
